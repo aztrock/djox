@@ -14,8 +14,13 @@ that builds the same results, for every later query of the shape:
 | tuples (`values_list()`)       | the same columns, in the order of the names given         |
 | one dict (`aggregate()`)       | one key per aggregate                                     |
 
-`None` means the rows are something else (deferred fields, `extra()`...):
-the fast lane then leaves the shape to Django.
+With `only()` or `defer()`, a model has fewer columns than fields. The
+builder sets one attribute per column, so a deferred field's attribute is
+simply missing. That is how Django marks one too: reading a missing attribute
+calls its `DeferredAttribute`, which fetches the field with a query.
+
+`None` means the rows are something else (`extra()`, a child model
+of `select_related()`...): the fast lane then leaves the shape to Django.
 """
 
 from typing import Any
@@ -42,15 +47,18 @@ def rows_builder(
             return None
         return builder_for(names, columns, sql_compiler), ()
 
-    # Model instances: one attribute per column. First every field of the
-    # model, then its annotations (Django sets them as attributes too), then
-    # every field of each related model (`select_related()`).
+    # Model instances: one attribute per column. First the fields of the
+    # model (without the deferred ones), then its annotations (Django sets them
+    # as attributes too), then the fields of each related model (`select_related()`).
     klass_info = sql_compiler.klass_info
     if klass_info is None or klass_info["model"] is not model:
         return None
-    field_count = len(model._meta.concrete_fields)
-    if whole_model_columns(klass_info, columns) != (0, field_count):
-        return None  # some fields are deferred (`only()`, `defer()`): Django's `from_db()` handles that
+    own_columns = model_columns(klass_info, columns)
+    if own_columns is None:
+        return None
+    first_column, field_count = own_columns
+    if first_column != 0:
+        return None
     names = [column.target.attname for column in columns[:field_count]]
     # `annotation_col_map` is `{name: column}`; Django selects annotations right after the fields.
     annotations = sorted(sql_compiler.annotation_col_map.items(), key=lambda item: item[1])
@@ -62,10 +70,7 @@ def rows_builder(
     related = related_models_for(klass_info, columns, related_models)
     if related is None:
         return None
-    column_count = len(names)
-    for related_model in related_models:
-        column_count += len(related_model._meta.concrete_fields)
-    if column_count != len(columns):
+    if len(names) + related_column_count(klass_info) != len(columns):
         return None  # columns that belong to no model
     for column in columns[len(names) :]:
         names.append(column.target.attname)
@@ -156,14 +161,12 @@ def related_models_for(
     related = []
     for related_info in klass_info.get("related_klass_infos", []):
         related_model = related_info["model"]
-        model_columns = whole_model_columns(related_info, columns)
+        own_columns = model_columns(related_info, columns)
         # `from_parent`: a child model of multi-table inheritance, whose
         # columns are mixed with its parent's. Django's `RelatedPopulator` reorders them.
-        if related_info["from_parent"] or model_columns is None:
+        if related_info["from_parent"] or own_columns is None:
             return None
-        first_column, end_column = model_columns
-        if end_column - first_column != len(related_model._meta.concrete_fields):
-            return None  # some fields are deferred (`only()`)
+        first_column, end_column = own_columns
         names = [columns[index].target.attname for index in range(first_column, end_column)]
         # Django checks the first column of the primary key (a composite
         # primary key's columns are all `NULL` when one is).
@@ -188,9 +191,18 @@ def related_models_for(
     return related
 
 
-def whole_model_columns(klass_info: dict[str, Any], columns: list[Any]) -> tuple[int, int] | None:
+def related_column_count(klass_info: dict[str, Any]) -> int:
+    """How many columns the models `select_related()` adds below `klass_info` have, all together."""
+    count = 0
+    for related_info in klass_info.get("related_klass_infos", []):
+        count += len(related_info["select_fields"]) + related_column_count(related_info)
+    return count
+
+
+def model_columns(klass_info: dict[str, Any], columns: list[Any]) -> tuple[int, int] | None:
     """Where a model's columns start and end in the row, `(first, end)` like
-    `row[first:end]`, if they are side by side and are plain columns. Otherwise `None`."""
+    `row[first:end]`, if they are side by side and are plain columns. Otherwise
+    `None`. There is one per field of the model, except the deferred ones."""
     select_fields = list(klass_info["select_fields"])
     if not select_fields:
         return None
