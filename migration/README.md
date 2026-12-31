@@ -19,8 +19,9 @@ Reglas:
 - Primero las pruebas de Django escritas en Rust, después el código.
 - Los pasos son pequeños: cada uno se prueba con un comando.
 
-**No es objetivo:** pasar a Rust el admin, `contrib`, las migraciones ni
-`manage.py`. Tampoco un fork de Django.
+**No es objetivo:** pasar a Rust `contrib`, las migraciones ni `manage.py`. El
+admin sigue siendo el de Django; sólo sus plantillas se dibujarían en Rust
+(fase 6). Tampoco un fork de Django.
 
 **Sería un fracaso:** código que pasa las pruebas y hace más lento a Django,
 o que un desarrollador de Python no puede leer.
@@ -122,20 +123,22 @@ usa ese mismo ejecutable; no hace falta para empezar.
 |---|---|---:|---|---|
 | 0 | Pruebas de Django 5.2 ejecutándose en 5.2, junto a las de 6.1 | 2.414 | Referencia LTS | **hecho** |
 | 1 | Piloto: `duration`, `dateparse` | 29 | Validar el método completo | **hecho** |
-| 2 | `dateformat`, `numberformat`, `html`, `text`, `http`, `encoding`, `safestring` | 157 | Base de las plantillas | `http`: **hecho**; el resto, pendiente |
-| 3 | URLs: buscar y `reverse()` | 156 | Hasta un 26 % en vistas ligeras | pendiente |
-| 4 | Plantillas | 1.440 | La mayor ganancia medida | pendiente |
-| 5 | Petición y respuesta HTTP | 84 | Base para usarlo sin Django | pendiente |
-| 6 | SQL: `Query` y compilador | 702 | ORM desde Rust, sin Django | pendiente |
+| 2 | `dateformat`, `numberformat`, `html`, `text`, `http`, `encoding`, `safestring` | 157 | Base de las plantillas | `http`, `html`, `text`, `numberformat`: **hecho**; el resto, pendiente |
+| 3 | Serializadores de DRF (sólo lectura) | las de DRF que apliquen | Hasta un 45 % en listados de API | en curso |
+| 4 | URLs: buscar y `reverse()` | 156 | Hasta un 26 % en vistas ligeras | pendiente |
+| 5 | Plantillas | 1.440 | La mayor ganancia en páginas HTML | pendiente |
+| 6 | El admin de Django dibujado con nuestras plantillas | por contar | Base de un posible `djox-admin` | pendiente |
+| 7 | Petición y respuesta HTTP | 84 | Base para usarlo sin Django | pendiente |
+| 8 | SQL: `Query` y compilador | 702 | ORM desde Rust, sin Django | pendiente |
 
 Las cifras cuentan las funciones `test_*` de cada módulo o carpeta en Django
 5.2. No todas podrán pasarse a Rust.
 
 Decisiones que se toman al llegar, con datos:
 
-- **Fase 3:** las rutas con `re_path()` usan expresiones regulares de Python;
+- **Fase 4:** las rutas con `re_path()` usan expresiones regulares de Python;
   las que Rust no soporte se quedan en Django.
-- **Fase 4: motor propio, con el núcleo en Rust puro** (decidido el 2026-12-30).
+- **Fase 5: motor propio, con el núcleo en Rust puro** (decidido el 2026-12-30).
   Ya existe
   [django-rusty-templates](https://github.com/LilyFirefly/django-rusty-templates)
   (BSD-3, activo, experimental), pero no encaja con el objetivo 2: analizar y
@@ -144,9 +147,20 @@ Decisiones que se toman al llegar, con datos:
   paquete por versión de Python) y le faltan, entre otras, `with`, `regroup`,
   `static`, `trans` y las etiquetas propias completas. Sirve como referencia.
   Conclusión sacada de leer su código; no se ha ejecutado ni medido.
-- **Fase 6:** `CLAUDE.md` dice que un segundo generador de SQL en Rust no da
+- **Fase 8:** `CLAUDE.md` dice que un segundo generador de SQL en Rust no da
   velocidad, y sigue siendo cierto dentro de Django. Sólo se justifica para
   el objetivo 2.
+
+## Qué se usa de verdad
+
+Buscando importaciones en cinco proyectos propios (2026-12-30; el proyecto más grande no
+estaba en esta máquina):
+
+- **En ninguno:** `flatpages`, `redirects`, `sitemaps`, `syndication` y `gis`.
+  No se migran.
+- **En casi todos:** DRF, ORM, `auth`, `admin`, caché, `utils`, URLs. DRF es lo
+  más importado después de las pruebas y el ORM.
+- **Plantillas:** cuatro de los cinco tienen, dos de ellos con cientos.
 
 ## Resultados
 
@@ -226,3 +240,30 @@ Fuera a propósito: `url_has_allowed_host_and_scheme`, que es un control de
 seguridad y depende de `urlsplit()`, distinto entre versiones menores de
 Python; y `urlencode` y `parse_header_parameters`, que dependen de objetos de
 Python.
+
+### Fase 2: `html`, `text` y `numberformat` (2026-12-30)
+
+16 funciones, piezas para el motor de plantillas. Por llamada, de Django a
+Rust: `wrap` 57,8 a 6,6 µs, `linebreaks` 4,8 a 0,9 µs, `slugify` 2,7 a 0,9 µs.
+**Sin ganancia sueltas:** `capfirst`, `avoid_wrapping` y `escape` en textos
+largos.
+
+Lo que depende de la versión de Unicode de Python (mayúsculas, acentos) se lo
+preguntamos a Python. Se quedan en Django `strip_tags`, `urlize`,
+`json_script`, `format_html` y recortar HTML.
+
+### Medido: un listado de DRF (2026-12-30)
+
+50 objetos de 7 campos y un objeto relacionado, Django 5.2, SQLite en memoria,
+sin djox y sin autenticación:
+
+| Parte | Tiempo | |
+|---|---:|---:|
+| Petición completa | 2.257 µs | 100 % |
+| Serializador (de objetos a diccionarios) | 1.020 µs | 45 % |
+| Consulta y creación de objetos | 670 µs | 30 % |
+| `count()` de la paginación | 99 µs | 4 % |
+| Codificar el JSON | 58 µs | 3 % |
+
+El serializador es la parte más cara. En una API pesa más que las plantillas,
+así que va antes que ellas (fase 3).

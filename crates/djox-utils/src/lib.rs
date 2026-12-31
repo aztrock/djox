@@ -1,7 +1,7 @@
 //! Pieces of `django.utils`, in plain Rust.
 //!
 //! This crate knows nothing about Python: a Rust program can use it alone.
-//! The Python extension (`src/utils.rs`) turns its types into Python's, and
+//! The Python extension (`src/utils/`) turns its types into Python's, and
 //! `djox.utils` is what Python code imports. Files and functions keep
 //! Django's names, so each one is easy to compare with the original.
 //!
