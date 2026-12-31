@@ -6,7 +6,7 @@ comentarios y sus pruebas siguen en inglés, como el resto del repositorio.
 
 ## Qué buscamos
 
-1. **Ahora:** djox acelera proyectos Django reales (el primero, el proyecto más grande) sin
+1. **Ahora:** djox acelera proyectos Django reales sin
    cambiar su código.
 2. **Medio plazo:** las mismas piezas se usan desde Python y desde Rust, sin
    necesitar Django.
@@ -21,7 +21,7 @@ Reglas:
 
 **No es objetivo:** pasar a Rust `contrib`, las migraciones ni `manage.py`. El
 admin sigue siendo el de Django; sólo sus plantillas se dibujarían en Rust
-(fase 6). Tampoco un fork de Django.
+(fase 7). Tampoco un fork de Django.
 
 **Sería un fracaso:** código que pasa las pruebas y hace más lento a Django,
 o que un desarrollador de Python no puede leer.
@@ -46,9 +46,9 @@ Conclusiones:
   4 veces menos tiempo por llamada (abajo), pero son 1 a 4 µs cada vez. La
   ganancia grande llega cuando las llama otra pieza en Rust, como las
   plantillas, sin volver a Python entre una y otra.
-- **el proyecto más grande es DRF síncrono y no se beneficia mucho de las plantillas.** Para
-  el proyecto más grande rinde más `.only()`/`.defer()` en el carril rápido, ya hecho en la
-  rama `only-defer-fast-lane`.
+- **Una API apenas usa plantillas.** Ahí rinden más `.only()`/`.defer()` en el
+  carril rápido, ya hecho en la rama `only-defer-fast-lane`, y los
+  serializadores.
 
 ### Lo que hay hoy en djox
 
@@ -125,20 +125,27 @@ usa ese mismo ejecutable; no hace falta para empezar.
 | 1 | Piloto: `duration`, `dateparse` | 29 | Validar el método completo | **hecho** |
 | 2 | `dateformat`, `numberformat`, `html`, `text`, `http`, `encoding`, `safestring` | 157 | Base de las plantillas | `http`, `html`, `text`, `numberformat`: **hecho**; el resto, pendiente |
 | 3 | Serializadores de DRF (sólo lectura) | las de DRF que apliquen | Hasta un 45 % en listados de API | en curso |
-| 4 | URLs: buscar y `reverse()` | 156 | Hasta un 26 % en vistas ligeras | pendiente |
-| 5 | Plantillas | 1.440 | La mayor ganancia en páginas HTML | pendiente |
-| 6 | El admin de Django dibujado con nuestras plantillas | por contar | Base de un posible `djox-admin` | pendiente |
-| 7 | Petición y respuesta HTTP | 84 | Base para usarlo sin Django | pendiente |
-| 8 | SQL: `Query` y compilador | 702 | ORM desde Rust, sin Django | pendiente |
+| 4 | Caché de Redis y bloqueos | las de `cache` que apliquen | Por medir | pendiente |
+| 5 | URLs: buscar y `reverse()` | 156 | Hasta un 26 % en vistas ligeras | pendiente |
+| 6 | Plantillas | 1.440 | La mayor ganancia en páginas HTML | pendiente |
+| 7 | El admin de Django dibujado con nuestras plantillas | por contar | Base de un posible `djox-admin` | pendiente |
+| 8 | Petición y respuesta HTTP | 84 | Base para usarlo sin Django | pendiente |
+| 9 | SQL: `Query` y compilador | 702 | ORM desde Rust, sin Django | pendiente |
 
 Las cifras cuentan las funciones `test_*` de cada módulo o carpeta en Django
 5.2. No todas podrán pasarse a Rust.
 
 Decisiones que se toman al llegar, con datos:
 
-- **Fase 4:** las rutas con `re_path()` usan expresiones regulares de Python;
+- **Fase 4:** los proyectos medidos usan Redis, y `cache.add()` como bloqueo.
+  Antes de escribir nada se mide cuánto cuesta cada parte: la red, el cliente
+  de Python y `pickle`. Dos cosas ya justifican mirarlo: los métodos `a...()`
+  de la caché de Django ejecutan los síncronos en un hilo, y Django no trae
+  bloqueos con dueño, así que un proceso puede borrar el bloqueo de otro si el
+  suyo ya venció.
+- **Fase 5:** las rutas con `re_path()` usan expresiones regulares de Python;
   las que Rust no soporte se quedan en Django.
-- **Fase 5: motor propio, con el núcleo en Rust puro** (decidido el 2026-12-30).
+- **Fase 6: motor propio, con el núcleo en Rust puro** (decidido el 2026-12-30).
   Ya existe
   [django-rusty-templates](https://github.com/LilyFirefly/django-rusty-templates)
   (BSD-3, activo, experimental), pero no encaja con el objetivo 2: analizar y
@@ -147,14 +154,13 @@ Decisiones que se toman al llegar, con datos:
   paquete por versión de Python) y le faltan, entre otras, `with`, `regroup`,
   `static`, `trans` y las etiquetas propias completas. Sirve como referencia.
   Conclusión sacada de leer su código; no se ha ejecutado ni medido.
-- **Fase 8:** `CLAUDE.md` dice que un segundo generador de SQL en Rust no da
+- **Fase 9:** `CLAUDE.md` dice que un segundo generador de SQL en Rust no da
   velocidad, y sigue siendo cierto dentro de Django. Sólo se justifica para
   el objetivo 2.
 
 ## Qué se usa de verdad
 
-Buscando importaciones en cinco proyectos propios (2026-12-30; el proyecto más grande no
-estaba en esta máquina):
+Buscando importaciones en cinco proyectos reales (2026-12-30):
 
 - **En ninguno:** `flatpages`, `redirects`, `sitemaps`, `syndication` y `gis`.
   No se migran.
