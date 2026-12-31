@@ -149,6 +149,8 @@ METHODS_WITH_EXPRESSIONS = {
     "values_list": False,
     "distinct": False,
     "select_related": False,
+    "only": False,
+    "defer": False,
 }
 
 

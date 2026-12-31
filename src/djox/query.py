@@ -289,6 +289,22 @@ class QuerySet(models.QuerySet[ModelType]):
             return noted
         return super().select_related(*fields)
 
+    def only(self, *fields: Any) -> "QuerySet[ModelType]":
+        """Django's `only()`: fetch these fields now, and each other one when
+        it is first read. Noted in the recipe when the fast lane understands it."""
+        noted = self._with_step("only", fields, {})
+        if noted is not None:
+            return noted
+        return super().only(*fields)
+
+    def defer(self, *fields: Any) -> "QuerySet[ModelType]":
+        """Django's `defer()`: fetch these fields only when they are first
+        read. Noted in the recipe when the fast lane understands it."""
+        noted = self._with_step("defer", fields, {})
+        if noted is not None:
+            return noted
+        return super().defer(*fields)
+
     def prefetch_related(self, *lookups: Any) -> "QuerySet[ModelType]":
         """Django's `prefetch_related()`: after this query, fetch the related
         objects with one more query per relation (see `djox.prefetch`).

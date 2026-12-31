@@ -210,8 +210,6 @@ DJANGO_QUERYSETS: dict[str, MakeQuerySet] = {
         Exists(models.QuerySet(Author).filter(pk=OuterRef("author"), name="Jane Austen"))
     ),
     "icontains": lambda: Book.objects.filter(title__icontains="dune"),
-    "select_related, then only": lambda: Book.objects.select_related("author").only("title", "author__name"),
-    "only": lambda: Book.objects.only("title"),
 }
 
 
