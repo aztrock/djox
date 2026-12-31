@@ -13,6 +13,8 @@ use pyo3::intern;
 use pyo3::prelude::*;
 use pyo3::types::{PyBytes, PyDict, PyFloat, PyInt, PySlice, PyString};
 
+use super::python_characters::is_python_word_character;
+
 /// Adds the functions of this file to `djox._core`.
 pub fn add_functions_to_module(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(http_date, module)?)?;
@@ -91,17 +93,6 @@ fn parse_http_date_safe(date: &Bound<'_, PyAny>) -> PyResult<Option<i64>> {
         Err(error) if error.is_instance_of::<PyException>(date.py()) => Ok(None),
         Err(error) => Err(error),
     }
-}
-
-/// Python's `\w`: a letter or a number of any script, or `_`.
-fn is_python_word_character(py: Python<'_>, character: char) -> bool {
-    if character.is_ascii() {
-        return character.is_ascii_alphanumeric() || character == '_';
-    }
-    // Which characters are letters depends on Python's Unicode version: ask it.
-    let text = PyString::new(py, &character.to_string());
-    let answer = text.call_method0(intern!(py, "isalnum"));
-    answer.and_then(|answer| answer.extract()).unwrap_or(false)
 }
 
 /// `datetime.now(tz=timezone.utc).year`, so tests that mock the clock work.
