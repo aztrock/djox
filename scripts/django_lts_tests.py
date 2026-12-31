@@ -33,7 +33,8 @@ PROCESSES = 4
 PYTHON_VERSION = "3.13"
 
 # Apps of which only some test modules are ported; the others run whole.
-# (`utils_tests` is not here: it tests `djox.utils`, under pytest, on every version.)
+# (`utils_tests` is not here: it tests `djox.utils`, under pytest, on every version.
+# Nor `cache`: most of Django's tests there are of its other caches.)
 LABELS = {
     "async": [
         "async.test_async_model_methods",
@@ -96,7 +97,8 @@ def prepare_environment(django_version: str) -> Path:
 def app_names() -> list[str]:
     """The apps ported to `tests/django_suite`."""
     folders = (REPOSITORY / "tests" / "django_suite").iterdir()
-    return sorted(f.name for f in folders if f.is_dir() and f.name not in ("utils_tests", "__pycache__"))
+    not_run_here = ("cache", "utils_tests", "__pycache__")
+    return sorted(f.name for f in folders if f.is_dir() and f.name not in not_run_here)
 
 
 def build_test_folder(source: Path, folder: Path) -> None:
