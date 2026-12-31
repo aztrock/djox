@@ -341,6 +341,19 @@ class Cursor:
     def __iter__(self) -> Iterator[Row]: ...
     def __next__(self) -> Row: ...
 
+class SerializerPlan:
+    """How one DRF serializer's objects become dicts (`djox.rest_framework`), in Rust."""
+
+    def __init__(self, fields: Sequence[tuple[str, Any, Sequence[str], tuple[Any, ...]]]) -> None:
+        """One tuple per readable field: `(field_name, field, source_attributes,
+        kind)`; `djox/rest_framework/_plan.py` chooses the kinds."""
+
+    def represent(self, instance: Any) -> dict[str, Any]:
+        """The dict of one object, like `to_representation()`."""
+
+    def represent_many(self, objects: Iterable[Any]) -> list[dict[str, Any]]:
+        """The dict of each object, in order."""
+
 class ResultBuilder:
     """Turns result rows into what a `QuerySet` returns, for the fast lane
     (`djox._fast_lane`): model instances (what Django's `from_db()` would
