@@ -52,8 +52,8 @@ Conclusiones:
 ### Lo que hay hoy en djox
 
 - 3.473 pruebas pasan (base del 2026-12-30), 2.586 de ellas de Django.
-- Esas pruebas se copiaron de **Django 6.1, que no es LTS**. Con 5.2 no se
-  ejecutan. Es lo primero que hay que corregir.
+- Esas pruebas se copiaron de Django 6.1, que no es LTS. Las de 5.2 se ejecutan
+  aparte, con `scripts/django_lts_tests.py` (fase 0).
 
 ## Enfoques
 
@@ -103,6 +103,9 @@ Probado con la versión 5.3.1 sobre una copia de Django:
   este documento.
 - `bridge --force` sí funciona con `dateparse`, `duration`, `dateformat`,
   `html` y `http`.
+- **No sabe reproducir `timedelta`** al comparar, así que `gate` falla con las
+  duraciones aunque el resultado sea el mismo. Sirve para funciones de texto y
+  números; las de fechas se comparan con pruebas propias.
 - No puentea funciones con `@keep_lazy` (`escape`, `urlize`, `strip_tags`),
   ni las que reciben `**kwargs`, ni algunas clases. Esas se comparan con
   pruebas propias.
@@ -117,9 +120,9 @@ usa ese mismo ejecutable; no hace falta para empezar.
 
 | Fase | Qué | Pruebas de Django | Qué se gana | Estado |
 |---|---|---:|---|---|
-| 0 | Pruebas de Django 5.2 ejecutándose en 5.2, junto a las de 6.1 | las del ORM ya portadas | Referencia LTS | pendiente |
-| 1 | Piloto: `duration`, `dateparse` | 29 | Validar el método completo | duraciones: hecho; fechas: en curso |
-| 2 | `dateformat`, `numberformat`, `html`, `text`, `http`, `encoding`, `safestring` | 157 | Base de las plantillas | pendiente |
+| 0 | Pruebas de Django 5.2 ejecutándose en 5.2, junto a las de 6.1 | 2.414 | Referencia LTS | **hecho** |
+| 1 | Piloto: `duration`, `dateparse` | 29 | Validar el método completo | **hecho** |
+| 2 | `dateformat`, `numberformat`, `html`, `text`, `http`, `encoding`, `safestring` | 157 | Base de las plantillas | `http`: **hecho**; el resto, pendiente |
 | 3 | URLs: buscar y `reverse()` | 156 | Hasta un 26 % en vistas ligeras | pendiente |
 | 4 | Plantillas | 1.440 | La mayor ganancia medida | pendiente |
 | 5 | Petición y respuesta HTTP | 84 | Base para usarlo sin Django | pendiente |
@@ -164,8 +167,58 @@ Para probarlo:
 
 ```sh
 cargo test -p djox-utils
-uv run pytest tests/django_suite/utils_tests tests/unit/test_utils_durations.py
+uv run pytest tests/django_suite/utils_tests tests/unit
 ```
 
-Aprendido: `parse_date()` y compañía empiezan por `fromisoformat()` de Python,
-cuyas reglas cambian con la versión (3.14 acepta `24:00`; 3.13, no).
+### Fase 0: pruebas de Django 5.2 LTS (2026-12-30)
+
+```sh
+python3 scripts/django_lts_tests.py
+```
+
+Descarga las pruebas de Django 5.2 y las ejecuta sin cambios sobre djox: 2.325
+pasan, 77 se saltan y 9 son diferencias conocidas, cada una con su motivo en
+`scripts/django_lts/known_failures.toml`. También corre en CI.
+
+Encontró un error real, ya corregido: en 5.2, `asave()` de djox rechazaba las
+opciones por posición, que Django todavía acepta.
+
+**Cuidado al probar otra versión de Django:** `uv run --with "django~=5.2.0"
+pytest` puede ejecutar la versión del proyecto (6.1). Hay que usar `python -m
+pytest`. La CI usaba la primera forma; ya está cambiada.
+
+### Fase 1: fechas (2026-12-30)
+
+`parse_date`, `parse_time` y `parse_datetime`. Python ya lee muy rápido las
+fechas ISO, porque su `fromisoformat()` está en C:
+
+| Texto | Django | Rust |
+|---|---:|---:|
+| `2012-04-23` | 121 ns | 150 ns |
+| `2012-04-23T09:15:00` | 132 ns | 261 ns |
+| `2012-04-23T10:20:30.400+02:30` | 174 ns | 679 ns |
+| `2012-4-9` | 2.153 ns | 335 ns |
+| `2012-4-9 4:8:16-0320` | 4.810 ns | 1.220 ns |
+
+**No conviene activarlas en Django**: las fechas ISO, las habituales, salen más
+lentas. Quedan como pieza para Rust.
+
+Las reglas de `fromisoformat()` cambian incluso entre versiones menores de
+Python (3.14.1 y 3.14.8 no leen igual). djox se lo pregunta al Python en uso
+una vez, y las guarda (`IsoRules`).
+
+### Fase 2: `http` (2026-12-30)
+
+12 funciones de `django.utils.http`:
+
+| Función | Django | Rust |
+|---|---:|---:|
+| `http_date` | 1.753 ns | 256 ns |
+| `parse_http_date` | 2.466 ns | 119 ns |
+| `parse_etags` | 2.695 ns | 194 ns |
+| `quote_etag` | 1.084 ns | 97 ns |
+
+Fuera a propósito: `url_has_allowed_host_and_scheme`, que es un control de
+seguridad y depende de `urlsplit()`, distinto entre versiones menores de
+Python; y `urlencode` y `parse_header_parameters`, que dependen de objetos de
+Python.

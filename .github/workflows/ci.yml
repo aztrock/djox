@@ -69,7 +69,8 @@ jobs:
           python-version: "3.13"
           enable-cache: true
       - run: uv sync --frozen
-      - run: uv run --frozen --with "django~=${{ matrix.django-version }}.0" pytest
+      # `python -m`: the plain `pytest` command can start in the project's environment, with its own Django.
+      - run: uv run --frozen --with "django~=${{ matrix.django-version }}.0" python -m pytest
 
   django-lts:
     # Django 5.2's own ORM tests, as Django wrote them, on djox (the ones in tests/django_suite are Django 6.1's).
