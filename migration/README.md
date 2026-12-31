@@ -1,0 +1,171 @@
+# Django a Rust: plan de migración
+
+Estado: **en marcha** (aprobado el 2026-12-30).
+Vive fuera de `docs/` para que no se publique en el sitio. El código, sus
+comentarios y sus pruebas siguen en inglés, como el resto del repositorio.
+
+## Qué buscamos
+
+1. **Ahora:** djox acelera proyectos Django reales (el primero, el proyecto más grande) sin
+   cambiar su código.
+2. **Medio plazo:** las mismas piezas se usan desde Python y desde Rust, sin
+   necesitar Django.
+
+Reglas:
+
+- Django sigue funcionando en cada paso. Cada pieza se activa y se desactiva.
+- La referencia es una versión **LTS**: hoy 5.2 (soporte hasta abril de
+  2028); después 6.2 (prevista para abril de 2027).
+- Primero las pruebas de Django escritas en Rust, después el código.
+- Los pasos son pequeños: cada uno se prueba con un comando.
+
+**No es objetivo:** pasar a Rust el admin, `contrib`, las migraciones ni
+`manage.py`. Tampoco un fork de Django.
+
+**Sería un fracaso:** código que pasa las pruebas y hace más lento a Django,
+o que un desarrollador de Python no puede leer.
+
+## Lo que medimos
+
+Django 5.2 tiene unas 155.000 líneas de Python y 16.768 pruebas.
+
+Tiempo por petición (Python 3.13, sin base de datos, 100 rutas antes de la
+vista; una sola máquina, orientativo):
+
+| Petición | Tiempo | Dónde se va, dentro de Django |
+|---|---:|---|
+| Vista vacía | 97 µs | 26 % en buscar la URL |
+| JSON, 50 objetos | 157 µs | 17 % en buscar la URL, 12 % en el codificador JSON |
+| Plantilla, 50 filas | 3.064 µs | casi todo en la plantilla y sus filtros |
+
+Conclusiones:
+
+- **Las plantillas son la mayor ganancia posible** fuera del ORM.
+- **Una función suelta gana poco en una petición.** El piloto midió entre 3 y
+  4 veces menos tiempo por llamada (abajo), pero son 1 a 4 µs cada vez. La
+  ganancia grande llega cuando las llama otra pieza en Rust, como las
+  plantillas, sin volver a Python entre una y otra.
+- **el proyecto más grande es DRF síncrono y no se beneficia mucho de las plantillas.** Para
+  el proyecto más grande rinde más `.only()`/`.defer()` en el carril rápido, ya hecho en la
+  rama `only-defer-fast-lane`.
+
+### Lo que hay hoy en djox
+
+- 3.473 pruebas pasan (base del 2026-12-30), 2.586 de ellas de Django.
+- Esas pruebas se copiaron de **Django 6.1, que no es LTS**. Con 5.2 no se
+  ejecutan. Es lo primero que hay que corregir.
+
+## Enfoques
+
+| Enfoque | A favor | En contra |
+|---|---|---|
+| **A. Pieza a pieza (recomendado)**: crates de Rust puro y una capa fina que los conecta con Django | Django funciona siempre; cada paso se prueba solo; los crates ya sirven desde Rust | Conviven las dos versiones durante mucho tiempo |
+| B. Fork de Django LTS con módulos cambiados | Control total del código | Hay que mezclar a mano cada parche de seguridad |
+| C. Reescribir Django entero en Rust | Sin Python al final | Nada utilizable durante mucho tiempo; se pierden las apps de terceros |
+
+A también conduce a C: si un día hay piezas suficientes, se unen.
+
+## Estructura
+
+```text
+crates/djox-utils        Rust puro: fechas, duraciones, números, HTML, texto
+crates/djox-urls        Rust puro: buscar y construir URLs
+crates/djox-templates   Rust puro: analizar y dibujar plantillas
+src/*.rs                la única parte que conoce Python (PyO3)
+src/djox/...            la única parte que conoce Django
+```
+
+Los crates nuevos **no dependen de PyO3**. Esa es la condición para usarlos
+desde Rust. Cada crate se crea cuando llega su fase, no antes.
+
+## Cómo se migra una pieza
+
+1. Copiar la prueba de Django 5.2 a `tests/django_suite/` y pasarla con el
+   Django original. Es la referencia.
+2. Escribir los mismos casos como pruebas de Rust (`#[cfg(test)]`), con el id
+   de la prueba de Django en un comentario. Deben **fallar**.
+3. Escribir el código en Rust hasta que pasen.
+4. Conectarlo con Python y pasar la prueba de Django contra la versión en Rust.
+5. Comparar con el original usando entradas generadas (`rust-anything`).
+6. Medir. Se activa en Django sólo si no es más lento; si lo es, queda como
+   pieza interna.
+7. Actualizar la tabla de estado de este documento.
+
+Las pruebas que dependen de clases o settings de Django se quedan en Python:
+pasarlas a Rust probaría un doble, no el comportamiento.
+
+### rust-anything
+
+Probado con la versión 5.3.1 sobre una copia de Django:
+
+- `analyze` bloquea 104 de 195 unidades porque trata a Django como una
+  dependencia externa de sí mismo. **Su orden no nos sirve**; usamos el de
+  este documento.
+- `bridge --force` sí funciona con `dateparse`, `duration`, `dateformat`,
+  `html` y `http`.
+- No puentea funciones con `@keep_lazy` (`escape`, `urlize`, `strip_tags`),
+  ni las que reciben `**kwargs`, ni algunas clases. Esas se comparan con
+  pruebas propias.
+- El código que genera usa `serde_json::Value` para todo. No cumple el estilo
+  de djox, así que lo usamos **para comprobar, no para generar** el código
+  final.
+
+El ejecutable está en `~/Workspace/djox/.skills/.bin/bin/`. El plugin de Codex
+usa ese mismo ejecutable; no hace falta para empezar.
+
+## Fases
+
+| Fase | Qué | Pruebas de Django | Qué se gana | Estado |
+|---|---|---:|---|---|
+| 0 | Pruebas de Django 5.2 ejecutándose en 5.2, junto a las de 6.1 | las del ORM ya portadas | Referencia LTS | pendiente |
+| 1 | Piloto: `duration`, `dateparse` | 29 | Validar el método completo | duraciones: hecho; fechas: en curso |
+| 2 | `dateformat`, `numberformat`, `html`, `text`, `http`, `encoding`, `safestring` | 157 | Base de las plantillas | pendiente |
+| 3 | URLs: buscar y `reverse()` | 156 | Hasta un 26 % en vistas ligeras | pendiente |
+| 4 | Plantillas | 1.440 | La mayor ganancia medida | pendiente |
+| 5 | Petición y respuesta HTTP | 84 | Base para usarlo sin Django | pendiente |
+| 6 | SQL: `Query` y compilador | 702 | ORM desde Rust, sin Django | pendiente |
+
+Las cifras cuentan las funciones `test_*` de cada módulo o carpeta en Django
+5.2. No todas podrán pasarse a Rust.
+
+Decisiones que se toman al llegar, con datos:
+
+- **Fase 3:** las rutas con `re_path()` usan expresiones regulares de Python;
+  las que Rust no soporte se quedan en Django.
+- **Fase 4:** ya existe
+  [django-rusty-templates](https://github.com/LilyFirefly/django-rusty-templates)
+  (BSD-3, activo, experimental, sin publicar en PyPI). Antes de escribir un
+  motor propio se pasa por las pruebas de Django y se decide entre usarlo,
+  colaborar o hacer el nuestro.
+- **Fase 6:** `CLAUDE.md` dice que un segundo generador de SQL en Rust no da
+  velocidad, y sigue siendo cierto dentro de Django. Sólo se justifica para
+  el objetivo 2.
+
+## Resultados
+
+### Fase 1: duraciones (2026-12-30)
+
+`duration_string`, `duration_iso_string`, `duration_microseconds` y
+`parse_duration`, en `crates/djox-utils` y `djox.utils`.
+
+| Función | Django | Rust |
+|---|---:|---:|
+| `duration_string` | 1.047 ns | 358 ns |
+| `duration_iso_string` | 1.164 ns | 358 ns |
+| `duration_microseconds` | 173 ns | 167 ns |
+| `parse_duration("3 01:03:05.012345")` | 4.922 ns | 1.057 ns |
+| `parse_duration("P3DT01H03M05.5S")` | 6.229 ns | 1.845 ns |
+
+Las 26 pruebas de Django 5.2 pasan sin cambios (sólo la línea que importa).
+100.000 textos y más de 8.000 duraciones generadas dan lo mismo que Django,
+errores incluidos.
+
+Para probarlo:
+
+```sh
+cargo test -p djox-utils
+uv run pytest tests/django_suite/utils_tests tests/unit/test_utils_durations.py
+```
+
+Aprendido: `parse_date()` y compañía empiezan por `fromisoformat()` de Python,
+cuyas reglas cambian con la versión (3.14 acepta `24:00`; 3.13, no).

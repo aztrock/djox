@@ -1,0 +1,12 @@
+[package]
+name = "djox-utils"
+description = "Pieces of `django.utils` in plain Rust: usable from Rust alone, and from Python through djox"
+edition.workspace = true
+license.workspace = true
+publish = false  # only the Python package is published
+repository.workspace = true
+
+[dependencies]
+# Regular expressions, like Python's `re`. Without its big Unicode tables, which aren't needed;
+# with its two quick ways to find the groups of a match in a short text.
+regex = { version = "1", default-features = false, features = ["std", "perf-backtrack", "perf-onepass"] }

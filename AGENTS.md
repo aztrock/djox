@@ -49,6 +49,7 @@ them, and it should teach them both along the way.
 |---------------------|--------------------------------------------------------------------|
 | `crates/djox-core`  | The shared types (`Value`, `Rows`, `Executed`, `Reply`, `Error`) and the `Database` trait. Small and stable |
 | `crates/djox`       | The backends, one folder each: `sqlite/` and `postgres/`            |
+| `crates/djox-utils` | Pieces of `django.utils` in plain Rust (no Python inside), for `djox.utils`. See `migration/README.md` |
 | `src/*.rs`          | The Python extension `djox._core` (PyO3): `Database` and `RowStream` (async), `Connection` and `Cursor` (sync, for Django), SQL functions, value conversions, `ResultBuilder` (the fast lane's results), exceptions |
 | `src/djox`          | The Python package, with Django's `ENGINE` in `backends/sqlite3/` and `djox.connections` |
 | `tests`             | Python tests: `unit/`, `integration/`, `e2e/`, `django_suite/` (see Testing) |

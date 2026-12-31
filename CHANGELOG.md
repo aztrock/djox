@@ -8,6 +8,10 @@ break comes with a migration note.
 
 ### Added
 
+- **`djox.utils`**: the first pieces of `django.utils` in Rust, with Django's answers and names:
+  `duration_string()`, `duration_iso_string()`, `duration_microseconds()` (`djox.utils.duration`) and
+  `parse_duration()` (`djox.utils.dateparse`). The Rust code is a crate of its own, `djox-utils`, that knows
+  nothing about Python (`parse_duration()`: 4.9 µs to 1.1 µs).
 - **`Manager.araw()`**: Django's `raw()` for async code. `await Book.objects.araw(sql, params)` gives the
   instances, and `async for` works too. djox runs the SQL and Django builds the instances (columns matched to
   fields, `translations`, extra columns as attributes). `djox.Database.fetch_all_with_columns()` gives the

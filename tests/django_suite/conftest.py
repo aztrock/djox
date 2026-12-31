@@ -10,10 +10,13 @@
 - The tests were copied from one Django version (`DJANGO_TESTS_PORTED_FROM`
   in `tests/settings.py`). Django's tests change with Django, so on other
   versions they are not collected; the rest of djox's tests still run there.
+  `utils_tests` is the exception: it tests `djox.utils`, not the installed
+  Django, so it runs on every version.
 """
 
 import warnings
 from collections.abc import Iterator
+from pathlib import Path
 
 import django
 import pytest
@@ -23,7 +26,11 @@ from django.utils.deprecation import RemovedAfterNextVersionWarning, RemovedInNe
 from tests.settings import DJANGO_TESTS_PORTED_FROM
 
 # Read by pytest: files and folders it skips while collecting.
-collect_ignore_glob = [] if django.VERSION[:2] == DJANGO_TESTS_PORTED_FROM else ["*"]
+collect_ignore: list[str] = []
+if django.VERSION[:2] != DJANGO_TESTS_PORTED_FROM:
+    for app in Path(__file__).parent.iterdir():
+        if app.is_dir() and app.name != "utils_tests":
+            collect_ignore.append(app.name)
 
 
 def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:

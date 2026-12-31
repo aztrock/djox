@@ -14,6 +14,7 @@
 //! | `conversions.rs` | Django's date, time, decimal and boolean converters, in Rust |
 //! | `threads.rs`    | Taking the GIL from djox's worker threads, quickly             |
 //! | `values.rs`   | Python values to djox values and back; rows to lists of tuples  |
+//! | `utils.rs`    | The functions of `djox.utils`: the `djox-utils` crate, for Python |
 //! | `errors.rs`   | The Python exception classes (`djox.DatabaseError`...)          |
 
 use pyo3::prelude::*;
@@ -27,6 +28,7 @@ mod errors;
 mod functions;
 mod results;
 mod threads;
+mod utils;
 mod values;
 
 /// The module Python imports as `djox._core`.
@@ -41,6 +43,7 @@ fn _core(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<results::RelatedModel>()?;
     // The version of the SQLite bundled in djox, like `"3.54.1"`.
     module.add("sqlite_version", djox::sqlite::sqlite_version())?;
+    utils::add_functions_to_module(module)?;
     errors::add_exceptions_to_module(module)?;
     Ok(())
 }

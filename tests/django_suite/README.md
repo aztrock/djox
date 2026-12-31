@@ -21,6 +21,7 @@ and run against djox.
 | `many_to_one/`, `many_to_many/`, `reverse_lookup/` | the same folders   | Related managers and lookups across relations |
 | `custom_managers/`, `defer/`, `dates/`, `datetimes/`, `get_earliest_or_latest/`, `null_queries/`, `or_lookups/`, `from_db_value/` | the same folders | Custom managers and `QuerySet`s, `defer()`/`only()`, `dates()`, `datetimes()`, `earliest()`/`latest()`, `None` in filters, OR-ing querysets, field converters |
 | `select_related/`, `select_related_onetoone/`, `select_related_regress/` | `select_related*/tests.py` | `select_related()` on `djox.QuerySet`: the fast lane's joins, and the related objects Rust builds |
+| `utils_tests/`  | `utils_tests/` (from Django 5.2, the LTS)            | `djox.utils`: pieces of `django.utils` in Rust |
 | `prefetch_related/` | `prefetch_related/{tests,test_prefetch_related_objects,test_uuid}.py` | `prefetch_related()` on `djox.QuerySet`, after a main query on the fast lane |
 
 The models of `basic/`, `lookup/`, `ordering/` and of the query apps after
@@ -79,3 +80,6 @@ unsupported Django tests.
 - On a Django version other than `DJANGO_TESTS_PORTED_FROM`, these tests are not collected:
   Django's tests change with each release. Re-copy them when `uv.lock` moves
   to a new Django.
+- `utils_tests/` is different: it tests `djox.utils`, not the installed Django,
+  so it runs on every version. Its imports name `djox.utils` instead of
+  `django.utils` (with a `# djox:` comment), which doesn't count as a change.
