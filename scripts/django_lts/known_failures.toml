@@ -1,0 +1,22 @@
+# Django 5.2 tests that djox does not pass, by Django test id, each with its reason.
+# A test listed here that passes makes the run fail, so the list stays true.
+
+[known]
+
+# Intended differences, the same as in the 6.1 copy
+"backends.sqlite.tests.TestTransactionMode.test_default_transaction_mode" = "djox's default transaction_mode is IMMEDIATE, Django's is None (adapted in the 6.1 copy)"
+"many_to_many.tests.ManyToManyQueryTests.test_count_join_optimization" = "djox's manager is a subclass of Manager, so count()/exists() keep the JOIN (unsupported in the 6.1 copy too)"
+"many_to_many.tests.ManyToManyQueryTests.test_exists_join_optimization" = "djox's manager is a subclass of Manager, so count()/exists() keep the JOIN (unsupported in the 6.1 copy too)"
+"prefetch_related.tests.CustomPrefetchTests.test_filter_deferred" = "djox keeps a prefetch's filter in its recipe: add_q() isn't called with reuse_all (adapted in the 6.1 copy)"
+"prefetch_related.tests.PrefetchRelatedTests.test_filter_deferred" = "djox keeps a prefetch's filter in its recipe: add_q() isn't called with reuse_all (adapted in the 6.1 copy)"
+"queries.test_iterator.QuerySetIteratorTests.test_default_iterator_chunk_size" = "on the fast lane, iterator() reads its rows with one fetchall(), not Django's cursor_iter() (unsupported in the 6.1 copy too)"
+"queries.test_iterator.QuerySetIteratorTests.test_iterator_chunk_size" = "on the fast lane, iterator() reads its rows with one fetchall(), not Django's cursor_iter() (unsupported in the 6.1 copy too)"
+"queries.tests.Queries1Tests.test_tickets_2076_7256" = "reads Query.alias_map, empty on the fast lane (unsupported in the 6.1 copy too)"
+
+# djox bugs, to fix in src/djox/models.py
+"basic.tests.ModelInstanceCreationTests.test_asave_conflicting_positional_and_named_arguments" = "djox bug on 5.2: djox.Model.asave() is keyword-only; Django 5.2 still accepts positional arguments, deprecated"
+"basic.tests.ModelInstanceCreationTests.test_asave_deprecation" = "djox bug on 5.2: djox.Model.asave() is keyword-only; Django 5.2 still accepts positional arguments, deprecated"
+"basic.tests.ModelInstanceCreationTests.test_asave_deprecation_positional_arguments_used" = "djox bug on 5.2: djox.Model.asave() is keyword-only; Django 5.2 still accepts positional arguments, deprecated"
+"basic.tests.ModelInstanceCreationTests.test_asave_positional_arguments" = "djox bug on 5.2: djox.Model.asave() is keyword-only; Django 5.2 still accepts positional arguments, deprecated"
+"basic.tests.ModelInstanceCreationTests.test_asave_too_many_positional_arguments" = "djox bug on 5.2: djox.Model.asave() is keyword-only; Django 5.2 still accepts positional arguments, deprecated"
+"update_only_fields.tests.UpdateOnlyFieldsTests.test_empty_update_fields_positional_asave" = "djox bug on 5.2: djox.Model.asave() is keyword-only; Django 5.2 still accepts positional arguments, deprecated"

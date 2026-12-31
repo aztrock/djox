@@ -83,3 +83,24 @@ unsupported Django tests.
 - `utils_tests/` is different: it tests `djox.utils`, not the installed Django,
   so it runs on every version. Its imports name `djox.utils` instead of
   `django.utils` (with a `# djox:` comment), which doesn't count as a change.
+
+## Django 5.2, the LTS
+
+The folders here are Django 6.1's and only run there. On Django 5.2, a script
+runs 5.2's own tests of the same apps, unchanged, with Django's test runner:
+
+```sh
+python3 scripts/django_lts_tests.py
+```
+
+It downloads the Django release `uv.lock` has for 5.2 (or takes a source
+checkout as its argument), builds djox into an environment of its own and runs
+the tests in 4 processes. Nothing is copied into the repository.
+
+- `--baseline` runs the same tests on Django's own SQLite ENGINE, without djox.
+- `--keep` keeps the temporary folder, with each process's full log.
+- Tests djox doesn't pass are in `scripts/django_lts/known_failures.toml`,
+  each with its reason. One that passes makes the run fail.
+- The apps and test modules follow this folder; `LABELS` in the script names
+  those copied only in part. `utils_tests/` is not included: it runs under
+  pytest on every version.
