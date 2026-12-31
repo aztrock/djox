@@ -20,6 +20,7 @@ nav = [
     { "Related objects" = "related-objects.md" },
     { "Streaming" = "streaming.md" },
     { "Transactions" = "transactions.md" },
+    { "Django REST framework" = "rest-framework.md" },
     { "Hooks" = "hooks.md" },
     { "Testing" = "testing.md" },
   ] },

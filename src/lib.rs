@@ -12,6 +12,7 @@
 //! | `functions.rs`  | Python functions and aggregates as SQL functions               |
 //! | `results.rs`    | `djox.ResultBuilder`: rows to model instances (with `select_related()` objects), tuples or dicts, for the fast lane |
 //! | `conversions.rs` | Django's date, time, decimal and boolean converters, in Rust |
+//! | `serializers.rs` | `djox.SerializerPlan`: objects to dicts, for `djox.rest_framework` |
 //! | `threads.rs`    | Taking the GIL from djox's worker threads, quickly             |
 //! | `values.rs`   | Python values to djox values and back; rows to lists of tuples  |
 //! | `utils/`      | The functions of `djox.utils`: the `djox-utils` crate, for Python |
@@ -27,6 +28,7 @@ mod database;
 mod errors;
 mod functions;
 mod results;
+mod serializers;
 mod threads;
 mod utils;
 mod values;
@@ -41,6 +43,7 @@ fn _core(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<cursor::Cursor>()?;
     module.add_class::<results::ResultBuilder>()?;
     module.add_class::<results::RelatedModel>()?;
+    module.add_class::<serializers::SerializerPlan>()?;
     // The version of the SQLite bundled in djox, like `"3.54.1"`.
     module.add("sqlite_version", djox::sqlite::sqlite_version())?;
     utils::add_functions_to_module(module)?;
