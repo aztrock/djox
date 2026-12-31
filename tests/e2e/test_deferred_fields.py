@@ -117,7 +117,7 @@ DEFERRED_QUERYSETS: dict[str, MakeQuerySet] = {
     "select_related, a one-to-one backwards": lambda: (
         Author.objects.select_related("biography").only("name", "biography__author").order_by("pk")
     ),
-    # The list view of a real project (CRWave): one page of a client's rows, newest first.
+    # The list view of a real project: one page of a client's rows, newest first.
     "a list page": lambda: (
         Edition.objects.select_related("book")
         .filter(book__author__name="Frank Herbert")
