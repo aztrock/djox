@@ -105,6 +105,11 @@ them, and it should teach them both along the way.
   of the `Query`) have a shape too (`subqueries.py`). Django writes the SQL on purpose: it
   is written once per shape, so a second SQL writer in Rust would buy no
   speed.
+- **DRF serializers** (`src/djox/rest_framework`): DRF's serializer classes,
+  subclassed, with only `to_representation()` in Rust (`src/serializers.rs`).
+  `_plan.py` chooses, field by field, what Rust may do; a field that isn't
+  exactly DRF's own, or a value that isn't the usual one, asks DRF's field.
+  Only this package imports DRF, which is optional.
 - **Streams** (`aiterator()`): `Database.stream_rows()` reads a query on a
   connection and thread of its own, a chunk at a time, as Python asks
   (`crates/djox-core/src/stream.rs`).

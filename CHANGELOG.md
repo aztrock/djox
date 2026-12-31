@@ -8,6 +8,9 @@ break comes with a migration note.
 
 ### Added
 
+- **`djox.rest_framework`**: Django REST framework's `ModelSerializer` and `Serializer`, turning objects into
+  dicts in Rust. Change the import and `.data` stays the same (50 objects with a nested one: 971 µs to 394 µs).
+  Fields with code of their own (`SerializerMethodField`, custom fields) still run in Python, only those.
 - **`djox.utils`**: the first pieces of `django.utils` in Rust, with Django's answers and names: durations
   (`djox.utils.duration`), `parse_duration()`, `parse_date()`, `parse_time()` and `parse_datetime()`
   (`djox.utils.dateparse`), HTTP dates, ETags, base 36 and 64 and more (`djox.utils.http`), and escaping, slugs,

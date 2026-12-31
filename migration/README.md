@@ -124,7 +124,7 @@ usa ese mismo ejecutable; no hace falta para empezar.
 | 0 | Pruebas de Django 5.2 ejecutándose en 5.2, junto a las de 6.1 | 2.414 | Referencia LTS | **hecho** |
 | 1 | Piloto: `duration`, `dateparse` | 29 | Validar el método completo | **hecho** |
 | 2 | `dateformat`, `numberformat`, `html`, `text`, `http`, `encoding`, `safestring` | 157 | Base de las plantillas | `http`, `html`, `text`, `numberformat`: **hecho**; el resto, pendiente |
-| 3 | Serializadores de DRF (sólo lectura) | las de DRF que apliquen | Hasta un 45 % en listados de API | en curso |
+| 3 | Serializadores de DRF (sólo lectura) | las de DRF que apliquen | Medido: el serializador, 2,5 veces más rápido | **hecho** |
 | 4 | Caché de Redis | las de `cache` que apliquen | Medido: hasta 2 veces en síncrono, algo más en asíncrono | pendiente |
 | 5 | URLs: buscar y `reverse()` | 156 | Hasta un 26 % en vistas ligeras | pendiente |
 | 6 | Plantillas | 1.440 | La mayor ganancia en páginas HTML | pendiente |
@@ -271,6 +271,29 @@ sin djox y sin autenticación:
 
 El serializador es la parte más cara. En una API pesa más que las plantillas,
 así que va antes que ellas (fase 3).
+
+### Fase 3: serializadores de DRF (2026-12-30)
+
+`djox.rest_framework` tiene `ModelSerializer` y `Serializer`: se cambia el
+`import` y `.data` da lo mismo. El mismo listado de antes, en Django 6.1, con
+un JSON idéntico byte a byte en los tres casos:
+
+| | Django y DRF | con los serializadores de djox | con todo djox |
+|---|---:|---:|---:|
+| Petición completa | 2.230 µs | 1.674 µs | 1.318 µs |
+| Serializador | 1.001 µs | 400 µs | 380 µs |
+| Consulta y creación de objetos | 700 µs | 714 µs | 176 µs |
+
+(Las dos primeras columnas usan SQLite en memoria; la última, un archivo.)
+
+- **Pruebas:** las 1.580 de DRF 3.18.3 dan lo mismo con y sin djox. Las de
+  djox pasan en Django 5.2, 6.0 y 6.1 con SQLite, y en 6.1 con Postgres 16.
+- **Memoria:** estable tras 12.000 serializadores.
+- **Sin probar:** un proyecto real.
+- **Diferencias conocidas:** una propiedad que lanza `AttributeError` o
+  `KeyError` se ejecuta dos veces; si se cambian los campos o la zona horaria
+  a mitad de una lista, no se nota hasta la siguiente; y los `traceback` de
+  los errores no son iguales.
 
 ### Medido: la caché de Redis (2026-12-30)
 

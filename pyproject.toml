@@ -49,18 +49,18 @@ postgres = ["psycopg[binary]>=3.1.8"]
 
 [dependency-groups]
 dev = [
-    "django>=5.2", # tests run SQL written by Django's compiler
-    "django-stubs>=6.1", # type hints for Django, used by mypy and pyrefly
-    "djangorestframework>=3.16",
+    "django>=5.2",  # tests run SQL written by Django's compiler
+    "django-stubs>=6.1",  # type hints for Django, used by mypy and pyrefly
+    "djangorestframework>=3.16",  # djox.rest_framework, optional for users
     "djangorestframework-stubs>=3.18.2",
     "maturin>=1.9",
     "mypy>=2.0",
     "prek>=0.5.7",
-    "psycopg[binary]>=3.2", # Django's sync ORM on Postgres (djox.backends.postgresql)
+    "psycopg[binary]>=3.2",  # Django's sync ORM on Postgres (djox.backends.postgresql)
     "pyrefly>=1.0",
     "pytest>=8",
     "pytest-asyncio>=1.4.0",
-    "pytest-django>=4.14.0", # Django's test database and TestCase classes under pytest
+    "pytest-django>=4.14.0",  # Django's test database and TestCase classes under pytest
     "ruff>=0.14",
 ]
 docs = ["zensical>=0.0.72"]  # uv run --only-group docs zensical serve
