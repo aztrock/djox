@@ -19,6 +19,12 @@ after each request; `None` keeps it) and `CONN_HEALTH_CHECKS`, and drops a
 connection that broke. A program without requests (a script) keeps them open,
 like Django does.
 
+With Django's own connection pool (`"OPTIONS": {"pool": ...}`, Postgres only)
+an idle thread keeps none. That pool has a maximum size, shared with every
+other thread of the process: a connection an idle thread kept would be one
+nobody else could use, and a request that found none left would wait and fail.
+So a thread gives its connection back to Django's pool as soon as its work ends.
+
 | Function               | What it does                                                |
 |------------------------|-------------------------------------------------------------|
 | `run_django_method()`  | Run a sync Django method on a pooled thread (or in the transaction this code is in) |
@@ -128,6 +134,10 @@ def take_idle_thread() -> ThreadPoolExecutor:
 
 def give_back_idle_thread(thread: ThreadPoolExecutor) -> None:
     """Put a thread back in the pool, or close it if the pool is full."""
+    if django_pools_connections():
+        # The thread runs one call at a time, in order: this one runs after
+        # the work it was given, and before any other.
+        thread.submit(return_connections_to_django_pools)
     with idle_threads_lock:
         if len(idle_threads) < MAX_IDLE_THREADS:
             idle_threads.append(thread)
@@ -135,6 +145,19 @@ def give_back_idle_thread(thread: ThreadPoolExecutor) -> None:
     # Close the thread's Django connections on the thread itself (they belong to it), then the thread.
     thread.submit(django_connections.close_all)
     thread.shutdown(wait=False)
+
+
+def django_pools_connections() -> bool:
+    """Whether any database in `DATABASES` uses Django's own connection pool."""
+    return any(database["OPTIONS"].get("pool") for database in django_connections.settings.values())
+
+
+def return_connections_to_django_pools() -> None:
+    """On a pooled thread: give back the connections it took from Django's
+    pools. Django's `close()` does that instead of closing them."""
+    for connection in django_connections.all(initialized_only=True):
+        if connection.settings_dict["OPTIONS"].get("pool"):
+            connection.close()
 
 
 def slots_of_this_loop(writing: bool) -> asyncio.Semaphore:

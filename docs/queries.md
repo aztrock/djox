@@ -70,7 +70,9 @@ one of its own threads:
   it.
 - **`CONN_MAX_AGE` and `CONN_HEALTH_CHECKS` work as usual**: once per request,
   a pooled thread runs Django's `close_old_connections()`, like a request
-  thread. A script, with no requests, keeps its connections open.
+  thread. A script, with no requests, keeps its connections open. With
+  [Django's connection pool](postgres.md#djangos-connection-pool), a thread
+  gives its connection back as soon as its work ends.
 
 ## Errors and the query log
 

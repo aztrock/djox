@@ -50,6 +50,16 @@ The async pool:
 - returns the same Python objects psycopg gives Django (`Decimal`, aware
   `datetime`, `UUID`, JSON as text...).
 
+## Django's connection pool
+
+Django's own pool (`"OPTIONS": {"pool": ...}`, with `psycopg[pool]`) works
+too, for sync code:
+
+- **djox's threads take a connection from it only while they work**, and give
+  it back when they end.
+- **It is apart from the async pool**: a process may open up to Django's
+  `max_size` plus `async_pool_size` connections.
+
 ## TLS
 
 Set libpq's TLS options; Django's connections and djox's use the same ones:

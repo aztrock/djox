@@ -79,6 +79,9 @@ break comes with a migration note.
 
 ### Fixed
 
+- **Django's connection pool on Postgres** (`"OPTIONS": {"pool": ...}`): djox's idle threads kept their
+  connections, up to 16, so they could empty the pool and make other requests fail with `PoolTimeout`. Now a
+  thread gives its connection back as soon as its work ends.
 - **`asave()` on Django 5.2** takes its options by position again (`await book.asave(False, True)`), with Django's
   deprecation warning. Django 6.0 removed them.
 - **`XOR` filters on Postgres**: Django's `XOR` sums `CASE` results whose numbers djox sent as text, so
