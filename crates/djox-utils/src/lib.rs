@@ -10,6 +10,10 @@
 //! | `duration.rs`  | [`Duration`] (Python's `timedelta`), and writing it as text   |
 //! | `dateparse.rs` | Reading dates, times and durations from text                 |
 //! | `http/`        | HTTP dates, ETags, base 36 and 64, and other HTTP helpers    |
+//! | `html/`        | Escaping and other HTML helpers                              |
+//! | `text/`        | Slugs, wrapping, truncating and other text helpers           |
+//! | `numberformat.rs` | A number written with its separators                      |
+//! | `python_text.rs` | What Python calls a space and a line end                   |
 //! | `digits.rs`    | Digits of other scripts (`"٣"`) to ASCII ones (`"3"`)        |
 //! | `error.rs`     | [`Error`]: what can go wrong                                  |
 //! | `datetime.rs`  | [`Date`], [`Time`] and [`DateTime`], like Python's           |
@@ -17,12 +21,16 @@
 
 mod digits;
 mod error;
+mod python_text;
 
 pub mod dateparse;
 pub mod datetime;
 pub mod duration;
+pub mod html;
 pub mod http;
 pub mod isoformat;
+pub mod numberformat;
+pub mod text;
 
 pub use datetime::{Date, DateTime, Time, TimeZone};
 pub use duration::Duration;
