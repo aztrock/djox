@@ -125,7 +125,7 @@ usa ese mismo ejecutable; no hace falta para empezar.
 | 1 | Piloto: `duration`, `dateparse` | 29 | Validar el método completo | **hecho** |
 | 2 | `dateformat`, `numberformat`, `html`, `text`, `http`, `encoding`, `safestring` | 157 | Base de las plantillas | `http`, `html`, `text`, `numberformat`: **hecho**; el resto, pendiente |
 | 3 | Serializadores de DRF (sólo lectura) | las de DRF que apliquen | Hasta un 45 % en listados de API | en curso |
-| 4 | Caché de Redis y bloqueos | las de `cache` que apliquen | Por medir | pendiente |
+| 4 | Caché de Redis | las de `cache` que apliquen | Medido: hasta 2 veces en síncrono, algo más en asíncrono | pendiente |
 | 5 | URLs: buscar y `reverse()` | 156 | Hasta un 26 % en vistas ligeras | pendiente |
 | 6 | Plantillas | 1.440 | La mayor ganancia en páginas HTML | pendiente |
 | 7 | El admin de Django dibujado con nuestras plantillas | por contar | Base de un posible `djox-admin` | pendiente |
@@ -137,12 +137,10 @@ Las cifras cuentan las funciones `test_*` de cada módulo o carpeta en Django
 
 Decisiones que se toman al llegar, con datos:
 
-- **Fase 4:** los proyectos medidos usan Redis, y `cache.add()` como bloqueo.
-  Antes de escribir nada se mide cuánto cuesta cada parte: la red, el cliente
-  de Python y `pickle`. Dos cosas ya justifican mirarlo: los métodos `a...()`
-  de la caché de Django ejecutan los síncronos en un hilo, y Django no trae
-  bloqueos con dueño, así que un proceso puede borrar el bloqueo de otro si el
-  suyo ya venció.
+- **Fase 4:** el margen está en el cliente de Python, no en Redis ni en
+  `pickle` (medidas abajo). Lo más útil sería una caché asíncrona de verdad.
+  **Los bloqueos no necesitan Rust:** el `Lock` de `redis-py` ya tiene dueño y
+  sólo borra el suyo.
 - **Fase 5:** las rutas con `re_path()` usan expresiones regulares de Python;
   las que Rust no soporte se quedan en Django.
 - **Fase 6: motor propio, con el núcleo en Rust puro** (decidido el 2026-12-30).
@@ -273,3 +271,20 @@ sin djox y sin autenticación:
 
 El serializador es la parte más cara. En una API pesa más que las plantillas,
 así que va antes que ellas (fase 3).
+
+### Medido: la caché de Redis (2026-12-30)
+
+Django 5.2, `redis-py` con `hiredis`, Redis 7.4 en la misma máquina:
+
+| Operación | Valor pequeño (46 bytes) | Valor grande (5,8 KB) |
+|---|---:|---:|
+| `cache.get()` de Django | 90 µs | 141 µs |
+| `GET` con `redis-py` | 69 µs | 72 µs |
+| `GET` sin cliente (red y servidor) | 36 µs | 41 µs |
+| `pickle.loads()` | 0,4 µs | 47 µs |
+| `cache.aget()` de Django | 210 µs | sin medir |
+
+- Rust sólo puede quitar lo que hay por encima de la red: unos 50 µs por
+  lectura pequeña. Con Redis en otra máquina, la red pesa más y se gana menos.
+- **Leer de una vez gana mucho más que cualquier cliente:** 50 claves con
+  `get_many()` tardan 347 µs; con 50 `get()`, 6.456 µs (18 veces más).
