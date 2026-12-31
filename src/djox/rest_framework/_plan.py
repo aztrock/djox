@@ -10,6 +10,10 @@ to represent it. It is made once per serializer object, from its fields as
 they are then. A field gets a Rust kind only when its class is exactly DRF's
 and nobody replaced the methods Rust stands in for; any other field is of the
 kind `"ask"`, and Rust calls it as DRF would.
+
+Making a plan takes about as long as what it saves for two or three objects,
+so a serializer gets one only for `FEWEST_OBJECTS_FOR_A_PLAN` or more. DRF's
+own methods represent fewer.
 """
 
 import decimal
@@ -48,6 +52,11 @@ KINDS_BY_CLASS: dict[type, str] = {
 Kind = tuple[Any, ...]
 ASK: Kind = ("ask",)
 
+# With fewer objects than this, making the plan costs more than Rust saves.
+# It matters for serializers built again and again for a few objects each, like
+# `return ChildSerializer(parent.children, many=True).data` in a method field.
+FEWEST_OBJECTS_FOR_A_PLAN = 3
+
 # How many times Django's settings changed (tests use `override_settings`):
 # a plan made before a change is made again.
 settings_changes = 0
@@ -67,8 +76,8 @@ class FastRepresentation:
 
     def to_representation(self, instance: Any) -> Any:
         """The dict DRF would build for `instance`."""
-        if not drf_comes_next(self):
-            # Another class between djox's and DRF's changes the result.
+        if not (drf_comes_next(self) and is_worth_a_plan(self)):
+            # Too few objects, or another class between djox's and DRF's that changes the result.
             return super().to_representation(instance)  # type: ignore[misc]  # DRF's class has it
         return plan_for(self).represent(instance)
 
@@ -90,8 +99,17 @@ def represents_like_drf(serializer: Any) -> bool:
     return method is DRF_TO_REPRESENTATION and type(serializer)._readable_fields is DRF_READABLE_FIELDS
 
 
+def is_worth_a_plan(serializer: Any) -> bool:
+    """Whether `serializer`, about to represent one more object, has had enough of them for a plan."""
+    if "_djox_plan" in serializer.__dict__:
+        return True
+    objects_seen = serializer.__dict__.get("_djox_objects_seen", 0) + 1
+    serializer._djox_objects_seen = objects_seen
+    return bool(objects_seen >= FEWEST_OBJECTS_FOR_A_PLAN)
+
+
 def plan_for(serializer: Any) -> _core.SerializerPlan:
-    """The plan of `serializer`, made the first time it represents something."""
+    """The plan of `serializer`, made the first time it is needed."""
     readable_fields = list(serializer._readable_fields)
     kept = serializer.__dict__.get("_djox_plan")
     if kept is not None:
@@ -99,13 +117,18 @@ def plan_for(serializer: Any) -> _core.SerializerPlan:
         # A `to_representation()` of yours may add or remove fields between two objects.
         if made_after_changes == settings_changes and planned_fields == readable_fields:
             return plan  # type: ignore[no-any-return]
+    plan = make_plan(serializer, readable_fields)
+    serializer._djox_plan = (settings_changes, readable_fields, plan)
+    return plan
+
+
+def make_plan(serializer: Any, readable_fields: list[Any]) -> _core.SerializerPlan:
+    """A new plan, with the kind of each of `readable_fields`."""
     descriptions = []
     for field in readable_fields:
         kind = kind_of(serializer, field)
         descriptions.append((field.field_name, field, field.source_attrs, kind))
-    plan = _core.SerializerPlan(descriptions)
-    serializer._djox_plan = (settings_changes, readable_fields, plan)
-    return plan
+    return _core.SerializerPlan(descriptions)
 
 
 def is_drfs_method(field: Any, name: str) -> bool:

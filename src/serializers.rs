@@ -206,7 +206,7 @@ impl SerializerPlan {
     /// A list with the dict of each object, like a list serializer's `to_representation()`.
     fn represent_many<'py>(&self, py: Python<'py>, objects: &Bound<'py, PyAny>) -> PyResult<Bound<'py, PyList>> {
         let mut prepared = self.nothing_prepared();
-        self.represent_each(py, objects, &mut prepared)
+        self.represent_each(py, None, objects, &mut prepared)
     }
 
     /// Python's garbage collector asks which objects the plan holds. The plan
@@ -247,13 +247,19 @@ impl SerializerPlan {
         Ok(result)
     }
 
+    /// The dicts of `first_object`, if the caller already took one out of the
+    /// iterator, and of the rest of `objects`.
     fn represent_each<'py>(
         &self,
         py: Python<'py>,
+        first_object: Option<Bound<'py, PyAny>>,
         objects: &Bound<'py, PyAny>,
         prepared: &mut [Prepared<'py>],
     ) -> PyResult<Bound<'py, PyList>> {
         let results = PyList::empty(py);
+        if let Some(first_object) = first_object {
+            results.append(self.represent_object(py, &first_object, prepared)?)?;
+        }
         // `try_iter()` is `iter(objects)`: a `QuerySet` runs its query here.
         for instance in objects.try_iter()? {
             results.append(self.represent_object(py, &instance?, prepared)?)?;
@@ -486,6 +492,23 @@ impl PlannedField {
                 }
             }
             Kind::Nested { many, make_plan, plan } => {
+                // What to represent: the nested object, or an iterator of them.
+                let mut nested = value.clone();
+                let mut first_object = None;
+                if *many {
+                    // A related manager, like `author.books`, gives its `QuerySet` first.
+                    if value.is_instance(imports.base_manager.bind(py))? {
+                        nested = value.call_method0(intern!(py, "all"))?;
+                    }
+                    let mut objects = nested.try_iter()?;
+                    // An empty list needs no plan, and making one builds the
+                    // nested serializer's fields, which DRF wouldn't do.
+                    first_object = match objects.next() {
+                        Some(object) => Some(object?),
+                        None => return Ok(Some(PyList::empty(py).into_any())),
+                    };
+                    nested = objects.into_any();
+                }
                 let plan = match plan.get() {
                     Some(plan) => plan,
                     None => {
@@ -503,18 +526,11 @@ impl PlannedField {
                     return Ok(None);
                 };
                 NESTING.set(NESTING.get() + 1);
-                let result = if *many {
-                    // A related manager, like `author.books`, gives its `QuerySet` first.
-                    let objects = if value.is_instance(imports.base_manager.bind(py))? {
-                        value.call_method0(intern!(py, "all"))
-                    } else {
-                        Ok(value.clone())
-                    };
-                    objects
-                        .and_then(|objects| plan.represent_each(py, &objects, nested_prepared))
-                        .map(Bound::into_any)
-                } else {
-                    plan.represent_object(py, value, nested_prepared).map(Bound::into_any)
+                let result = match first_object {
+                    Some(first_object) => plan
+                        .represent_each(py, Some(first_object), &nested, nested_prepared)
+                        .map(Bound::into_any),
+                    None => plan.represent_object(py, &nested, nested_prepared).map(Bound::into_any),
                 };
                 // Counted back down before `?` can return an error.
                 NESTING.set(NESTING.get() - 1);

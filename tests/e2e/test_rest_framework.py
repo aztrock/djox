@@ -29,6 +29,7 @@ from rest_framework import fields, serializers
 from rest_framework.utils.serializer_helpers import ReturnDict, ReturnList
 
 import djox.rest_framework
+from djox.rest_framework import _plan
 from tests.e2e.kinds.models import EveryKind
 from tests.e2e.library.models import Author, Biography, Book, Edition, Publisher
 
@@ -56,10 +57,20 @@ def assert_identical(fast: object, slow: object, path: str = "data") -> None:
         assert fast == slow, f"{path}: {fast!r} and {slow!r}"
 
 
+@contextmanager
+def a_plan_for_every_object() -> Iterator[None]:
+    """Rust represents every object in the block, also when there are too few to be worth a plan."""
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(_plan, "FEWEST_OBJECTS_FOR_A_PLAN", 1)
+        yield
+
+
 def compare(build: Build, instance: Any, **options: Any) -> Any:
-    """The data of djox's serializer, checked against DRF's."""
-    fast = build(djox.rest_framework)(instance, **options).data
+    """The data of djox's serializer, checked against DRF's: as users get it, and with Rust from the first object."""
     slow = build(serializers)(instance, **options).data
+    assert_identical(build(djox.rest_framework)(instance, **options).data, slow)
+    with a_plan_for_every_object():
+        fast = build(djox.rest_framework)(instance, **options).data
     assert_identical(fast, slow)
     return fast
 
@@ -70,6 +81,9 @@ def error_of(build: Build, instance: Any) -> tuple[type, str]:
         _ = build(serializers)(instance).data
     slow = (type(raised.value), str(raised.value))
     with pytest.raises(Exception) as raised:  # noqa: PT011
+        _ = build(djox.rest_framework)(instance).data
+    assert (type(raised.value), str(raised.value)) == slow
+    with a_plan_for_every_object(), pytest.raises(Exception) as raised:  # noqa: PT011
         _ = build(djox.rest_framework)(instance).data
     assert (type(raised.value), str(raised.value)) == slow
     return slow
@@ -125,7 +139,8 @@ def test_a_model_serializer_with_a_nested_serializer() -> None:
 
 
 def djox_data(build: Build, instance: Any, **options: Any) -> Any:
-    return build(djox.rest_framework)(instance, **options).data
+    with a_plan_for_every_object():
+        return build(djox.rest_framework)(instance, **options).data
 
 
 def test_many_objects_and_a_queryset() -> None:
@@ -182,6 +197,126 @@ def test_python_field_methods_are_not_called_for_plain_fields() -> None:
     assert "to_representation" not in called
 
 
+# Few objects: a plan costs more than it saves.
+
+
+@pytest.fixture
+def plans_made(monkeypatch: pytest.MonkeyPatch) -> list[Any]:
+    """The serializers that got a plan during the test."""
+    serializers_with_a_plan = []
+    make_plan = _plan.make_plan
+
+    def note(serializer: Any, readable_fields: list[Any]) -> Any:
+        serializers_with_a_plan.append(serializer)
+        return make_plan(serializer, readable_fields)
+
+    monkeypatch.setattr(_plan, "make_plan", note)
+    return serializers_with_a_plan
+
+
+def test_an_empty_list_does_not_even_build_the_fields(plans_made: list[Any]) -> None:
+    serializer = book_serializer(djox.rest_framework)([], many=True)
+
+    assert serializer.data == []
+
+    assert plans_made == []
+    assert "fields" not in serializer.child.__dict__  # DRF builds them when first asked
+
+
+def test_a_plan_is_made_only_for_enough_objects(plans_made: list[Any]) -> None:
+    books = make_books()
+    serializer_class = book_serializer(djox.rest_framework)
+
+    _ = serializer_class(books[0]).data
+    _ = serializer_class(books[:2], many=True).data
+    assert plans_made == []
+
+    _ = serializer_class(books, many=True).data
+    assert len(plans_made) == 2  # the book's and the nested author's
+
+
+def test_a_serializer_built_for_each_object(plans_made: list[Any]) -> None:
+    """The case where djox was slower than DRF: `Child(..., many=True)` inside a method field."""
+    books = make_books()
+
+    def build(base: Any) -> Any:
+        class AuthorSerializer(base.ModelSerializer):  # type: ignore[misc]
+            books = serializers.SerializerMethodField()
+
+            class Meta:
+                model = Author
+                fields = ("name", "books")
+
+            def get_books(self, author: Author) -> Any:
+                return book_serializer(base)(author.books.all()[: author.shown], many=True).data  # type: ignore[attr-defined]
+
+        return AuthorSerializer
+
+    authors = []
+    for shown in range(4):
+        author = Author.objects.get(pk=books[0].author.pk)
+        author.shown = shown  # type: ignore[attr-defined]
+        authors.append(author)
+
+    serializer = build(djox.rest_framework)(authors, many=True)
+    _ = serializer.data
+
+    # The authors' own plan, then the last author's three books and their author.
+    assert len(plans_made) == 3
+    compare(build, authors, many=True)
+
+
+def test_one_serializer_called_many_times_gets_its_plan(plans_made: list[Any]) -> None:
+    """A `to_representation()` of yours calls djox's for one object at a time."""
+    books = make_books()
+    serializer = book_serializer(djox.rest_framework)()
+
+    results = [serializer.to_representation(book) for book in books]
+
+    assert plans_made[0] is serializer
+    assert results == book_serializer(serializers)(books, many=True).data
+
+
+def test_empty_nested_lists_do_not_build_their_fields() -> None:
+    authors = [Author.objects.create(name=str(number)) for number in range(3)]
+
+    class AuthorSerializer(djox.rest_framework.ModelSerializer[Author]):
+        books = book_serializer(djox.rest_framework)(many=True)
+
+        class Meta:
+            model = Author
+            fields = ("name", "books")
+
+    serializer: Any = AuthorSerializer(authors, many=True)
+
+    assert [author["books"] for author in serializer.data] == [[], [], []]
+
+    assert "fields" not in serializer.child.fields["books"].child.__dict__
+
+
+def test_a_generator_is_read_as_it_goes() -> None:
+    """A `queryset.iterator()` never has all its objects in memory, whatever the size."""
+    alive: weakref.WeakSet[Any] = weakref.WeakSet()
+    most_alive = 0
+
+    class Thing:
+        name = "thing"
+
+    def things() -> Iterator[Thing]:
+        nonlocal most_alive
+        for _ in range(50):
+            thing = Thing()
+            alive.add(thing)
+            most_alive = max(most_alive, len(alive))
+            yield thing
+
+    class Things(djox.rest_framework.Serializer):
+        name = fields.CharField()
+
+    assert len(Things(things(), many=True).data) == 50
+    assert most_alive < 10
+
+
 @contextmanager
 def python_calls_in_drf_fields() -> Iterator[list[str]]:
     """The names of the functions of DRF's fields that run in the block."""
@@ -201,7 +336,8 @@ def python_calls_in_drf_fields() -> Iterator[list[str]]:
 
 def test_the_serializer_and_its_objects_are_freed() -> None:
     serializer = book_serializer(djox.rest_framework)(make_books(1)[0])
-    assert serializer.data  # not kept: the data links back to its serializer
+    with a_plan_for_every_object():
+        assert serializer.data  # not kept: the data links back to its serializer
     gone = weakref.ref(serializer)
 
     del serializer
@@ -322,9 +458,10 @@ def test_drf_settings(drf_settings: dict[str, Any]) -> None:
 def test_settings_changed_between_two_uses_of_one_serializer() -> None:
     saved = EveryKind.objects.create(**FULL)
     serializer = every_kind_serializer(djox.rest_framework)()
-    assert serializer.to_representation(saved)["decimal"] == "12.3400"
+    with a_plan_for_every_object():
+        assert serializer.to_representation(saved)["decimal"] == "12.3400"
 
-    with override_settings(REST_FRAMEWORK={"COERCE_DECIMAL_TO_STRING": False}):
+    with a_plan_for_every_object(), override_settings(REST_FRAMEWORK={"COERCE_DECIMAL_TO_STRING": False}):
         assert serializer.to_representation(saved)["decimal"] == decimal.Decimal("12.3400")
 
 
@@ -412,6 +549,8 @@ def test_data_that_contains_itself_is_a_recursion_error() -> None:
     node["children"].append(node)
 
     with pytest.raises(RecursionError):
+        _ = tree_serializer(djox.rest_framework)(node).data
+    with a_plan_for_every_object(), pytest.raises(RecursionError):
         _ = tree_serializer(djox.rest_framework)(node).data
 
 

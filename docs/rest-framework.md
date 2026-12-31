@@ -56,6 +56,13 @@ A list of 50 books with 8 fields and a nested author, `serializer.data` alone
 About half of djox's time is DRF building the serializer's fields, which djox
 doesn't change.
 
+- **With one or two objects, djox does what DRF does**, in about the same time:
+  preparing Rust's work pays off from the third.
+- **A serializer built for each object** (`ChildSerializer(book.reviews.all(),
+  many=True).data` in a method field) builds its fields each time, and that is
+  most of its cost. Declare it as a field, `reviews = ChildSerializer(many=True)`,
+  and they are built once.
+
 ## Where it can differ
 
 These only show in unusual code:

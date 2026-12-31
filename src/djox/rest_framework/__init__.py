@@ -12,12 +12,14 @@ when reading) is different: Rust does it, following a plan of each field
 DRF is not one of djox's dependencies: only this package imports it.
 """
 
+import itertools
 from collections.abc import Iterable
 from typing import Any, TypeVar
 
 from django.db import models
 from rest_framework import serializers
 
+from djox.rest_framework import _plan
 from djox.rest_framework._plan import FastRepresentation, plan_for, represents_like_drf
 
 __all__ = ["ListSerializer", "ModelSerializer", "Serializer"]
@@ -37,7 +39,13 @@ class ListSerializer(serializers.ListSerializer[Any]):
             return super().to_representation(data)
         # A related manager, like `author.books`, gives its `QuerySet` first, as in DRF.
         objects: Iterable[Any] = data.all() if isinstance(data, models.manager.BaseManager) else data
-        return plan_for(child).represent_many(objects)
+        # Only the first few are taken, to know if there are enough for a plan:
+        # `queryset.iterator()` must not end up whole in memory.
+        remaining = iter(objects)
+        first_objects = list(itertools.islice(remaining, _plan.FEWEST_OBJECTS_FOR_A_PLAN))
+        if len(first_objects) < _plan.FEWEST_OBJECTS_FOR_A_PLAN:
+            return super().to_representation(first_objects)
+        return plan_for(child).represent_many(itertools.chain(first_objects, remaining))
 
 
 class UsesDjoxListSerializer:
