@@ -13,6 +13,8 @@
 //! | `html/`        | Escaping and other HTML helpers                              |
 //! | `text/`        | Slugs, wrapping, truncating and other text helpers           |
 //! | `numberformat.rs` | A number written with its separators                      |
+//! | `dateformat/`  | A date or time written following `"j N Y"`                   |
+//! | `encoding/`    | Text to URL percent codes and back                           |
 //! | `python_text.rs` | What Python calls a space and a line end                   |
 //! | `digits.rs`    | Digits of other scripts (`"٣"`) to ASCII ones (`"3"`)        |
 //! | `error.rs`     | [`Error`]: what can go wrong                                  |
@@ -23,9 +25,11 @@ mod digits;
 mod error;
 mod python_text;
 
+pub mod dateformat;
 pub mod dateparse;
 pub mod datetime;
 pub mod duration;
+pub mod encoding;
 pub mod html;
 pub mod http;
 pub mod isoformat;

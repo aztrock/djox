@@ -10,9 +10,12 @@ They give the same answers as Django's.
 | `html.py`      | Escaping and other HTML helpers       |
 | `text.py`      | Slugs, wrapping, truncating...        |
 | `numberformat.py` | A number written with separators   |
+| `dateformat.py` | A date or time written as `"j N Y"` |
+| `encoding.py` | Text to URL percent codes and back    |
 
-`html.py`, `text.py` and `numberformat.py` need Django installed, as they
-answer with its types (`SafeString`, lazy texts, exceptions, settings).
+`html.py`, `text.py`, `numberformat.py`, `dateformat.py` and `encoding.py` need
+Django installed, as they answer with its types (`SafeString`, lazy texts,
+exceptions, settings, translations).
 
 The first three work without Django too.
 
