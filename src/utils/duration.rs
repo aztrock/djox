@@ -1,7 +1,7 @@
 //! `djox.utils.duration`, for Python: `timedelta` to a [`Duration`] and back.
 
 use djox_utils::{Duration, Error};
-use pyo3::exceptions::PyOverflowError;
+use pyo3::exceptions::{PyOverflowError, PyValueError};
 use pyo3::intern;
 use pyo3::prelude::*;
 use pyo3::types::PyDelta;
@@ -56,5 +56,8 @@ pub(super) fn duration_to_python(py: Python<'_>, duration: Duration) -> PyResult
 pub(super) fn python_error(error: Error) -> PyErr {
     match error {
         Error::DurationOutOfRange => PyOverflowError::new_err(error.to_string()),
+        Error::DateOutOfRange | Error::TimeOutOfRange | Error::OffsetOutOfRange => {
+            PyValueError::new_err(error.to_string())
+        }
     }
 }

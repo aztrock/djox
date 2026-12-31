@@ -1,8 +1,9 @@
-"""Reading durations from text, like `django.utils.dateparse`.
+"""Reading dates, times and durations from text, like `django.utils.dateparse`.
 
-Only `parse_duration()` for now. Dates and times will follow.
+Text that isn't one gives `None`; text written like one that doesn't exist
+(`"2012-04-56"`) raises `ValueError`, or `OverflowError` for a duration.
 """
 
-from djox._core import parse_duration
+from djox._core import parse_date, parse_datetime, parse_duration, parse_time
 
-__all__ = ["parse_duration"]
+__all__ = ["parse_date", "parse_datetime", "parse_duration", "parse_time"]
