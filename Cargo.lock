@@ -294,6 +294,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "djox-redis"
+version = "0.0.0"
+
+[[package]]
 name = "djox-utils"
 version = "0.0.0"
 dependencies = [
@@ -307,6 +311,7 @@ version = "0.0.0"
 dependencies = [
  "chrono",
  "djox",
+ "djox-redis",
  "djox-utils",
  "pyo3",
 ]

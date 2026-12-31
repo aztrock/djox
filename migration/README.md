@@ -125,7 +125,7 @@ usa ese mismo ejecutable; no hace falta para empezar.
 | 1 | Piloto: `duration`, `dateparse` | 29 | Validar el método completo | **hecho** |
 | 2 | `dateformat`, `numberformat`, `html`, `text`, `http`, `encoding`, `safestring` | 157 | Base de las plantillas | `http`, `html`, `text`, `numberformat`: **hecho**; el resto, pendiente |
 | 3 | Serializadores de DRF (sólo lectura) | las de DRF que apliquen | Medido: el serializador, 2,5 veces más rápido | **hecho** |
-| 4 | Caché de Redis | las de `cache` que apliquen | Medido: hasta 2 veces en síncrono, algo más en asíncrono | pendiente |
+| 4 | Caché de Redis | las de `cache` que apliquen | Medido: 1,6 veces por lectura, 3,4 con 8 hilos | síncrona: **hecho**; asíncrona, cuando haga falta |
 | 5 | URLs: buscar y `reverse()` | 156 | Hasta un 26 % en vistas ligeras | pendiente |
 | 6 | Plantillas | 1.440 | La mayor ganancia en páginas HTML | pendiente |
 | 7 | El admin de Django dibujado con nuestras plantillas | por contar | Base de un posible `djox-admin` | pendiente |
@@ -137,8 +137,9 @@ Las cifras cuentan las funciones `test_*` de cada módulo o carpeta en Django
 
 Decisiones que se toman al llegar, con datos:
 
-- **Fase 4:** el margen está en el cliente de Python, no en Redis ni en
-  `pickle` (medidas abajo). Lo más útil sería una caché asíncrona de verdad.
+- **Fase 4: primero la síncrona** (decidido el 2026-12-30). El plan ponía antes
+  la asíncrona, pero al contar las llamadas de proyectos reales salieron unas
+  1.800 síncronas y ninguna asíncrona.
   **Los bloqueos no necesitan Rust:** el `Lock` de `redis-py` ya tiene dueño y
   sólo borra el suyo.
 - **Fase 5:** las rutas con `re_path()` usan expresiones regulares de Python;
@@ -311,3 +312,27 @@ Django 5.2, `redis-py` con `hiredis`, Redis 7.4 en la misma máquina:
   lectura pequeña. Con Redis en otra máquina, la red pesa más y se gana menos.
 - **Leer de una vez gana mucho más que cualquier cliente:** 50 claves con
   `get_many()` tardan 347 µs; con 50 `get()`, 6.456 µs (18 veces más).
+
+### Fase 4: la caché de Redis (2026-12-30)
+
+`djox.cache.RedisCache`: se cambia la línea `BACKEND` y nada más. El cliente es
+un crate propio, `djox-redis`, en Rust puro. Django 6.1, `redis-py` 8.2 con
+`hiredis`, Redis 7.4 en la misma máquina:
+
+| | Django | djox |
+|---|---:|---:|
+| `cache.get()` | 89 µs | 55 µs |
+| de ellos, CPU | 59 µs | 25 µs |
+| `cache.set()` | 94 µs | 58 µs |
+| `get_many()` de 50 claves | 268 µs | 227 µs |
+| Lecturas por segundo con 8 hilos | 13.900 | 46.500 |
+
+- **Pruebas:** las de Redis de Django 6.1 pasan con djox (una adaptada, por el
+  nombre de la clase). Las de Django 5.2 dan lo mismo que con el suyo, salvo
+  dos que comprueban ese nombre. Las propias pasan con Django 5.2, 6.0 y 6.1 y
+  `redis-py` 5, 6, 7 y 8.
+- **Cuidado con apartarse en silencio:** Django 6.1 añade un ajuste
+  (`driver_info`) y la primera versión lo dejaba todo a `redis-py` sin avisar.
+  Se vio al medir; ahora una prueba falla si Rust no se usa.
+- **Diferencias conocidas:** en `docs/cache.md`.
+- **Sin probar:** un proyecto real, y Redis en otra máquina.

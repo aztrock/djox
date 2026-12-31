@@ -50,6 +50,7 @@ them, and it should teach them both along the way.
 | `crates/djox-core`  | The shared types (`Value`, `Rows`, `Executed`, `Reply`, `Error`) and the `Database` trait. Small and stable |
 | `crates/djox`       | The backends, one folder each: `sqlite/` and `postgres/`            |
 | `crates/djox-utils` | Pieces of `django.utils` in plain Rust (no Python inside), for `djox.utils`. See `migration/README.md` |
+| `crates/djox-redis` | A small Redis client in plain Rust (no Python inside), for `djox.cache` |
 | `src/*.rs`          | The Python extension `djox._core` (PyO3): `Database` and `RowStream` (async), `Connection` and `Cursor` (sync, for Django), SQL functions, value conversions, `ResultBuilder` (the fast lane's results), exceptions |
 | `src/djox`          | The Python package, with Django's `ENGINE` in `backends/sqlite3/` and `djox.connections` |
 | `tests`             | Python tests: `unit/`, `integration/`, `e2e/`, `django_suite/` (see Testing) |
@@ -110,6 +111,11 @@ them, and it should teach them both along the way.
   `_plan.py` chooses, field by field, what Rust may do; a field that isn't
   exactly DRF's own, or a value that isn't the usual one, asks DRF's field.
   Only this package imports DRF, which is optional.
+- **The Redis cache** (`src/djox/cache.py`): Django's cache client, unchanged,
+  on a `redis.Redis` whose `execute_command()` sends the usual commands with
+  Rust. Settings, values or errors out of the usual go to `redis-py`. A
+  command that may already have run is never repeated if that could count
+  twice (`INCRBY`) or lose a lock (`SET ... NX`).
 - **Streams** (`aiterator()`): `Database.stream_rows()` reads a query on a
   connection and thread of its own, a chunk at a time, as Python asks
   (`crates/djox-core/src/stream.rs`).
@@ -257,6 +263,8 @@ like an example of how to use djox.
   runs the Django tests (djox's and the ported ones) on
   `djox.backends.postgresql`. Mark a test of what only the SQLite backend
   does `@pytest.mark.sqlite_only("why")`. CI runs both.
+- **Redis.** With `DJOX_REDIS_URL` set (a server's URL, without a database
+  number), the tests of `djox.cache` run. They empty its databases 8 and 9.
 - **Every supported Django version** runs in CI: Django's compiler internals
   change between releases.
 

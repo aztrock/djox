@@ -60,6 +60,12 @@ jobs:
       fail-fast: false
       matrix:
         django-version: ["5.2", "6.0", "6.1"]
+    services:
+      redis:  # for the tests of djox.cache
+        image: redis:7.4-alpine
+        ports: ["6379:6379"]
+    env:
+      DJOX_REDIS_URL: redis://localhost:6379
     steps:
       - uses: actions/checkout@v5
       - uses: dtolnay/rust-toolchain@stable

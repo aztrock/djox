@@ -9,7 +9,7 @@
 
 The Rust unit tests live next to the code (`scripts/cargo-test.sh --workspace`).
 Tests use real SQLite files in temporary folders, and a real Postgres
-server when one is set (`DJOX_POSTGRES_URL`). No mocks.
+server or Redis when one is set (`DJOX_POSTGRES_URL`, `DJOX_REDIS_URL`). No mocks.
 
 `DJOX_TEST_DATABASE=postgres uv run pytest` runs the Django tests on
 Postgres; tests of what only the SQLite backend does are marked

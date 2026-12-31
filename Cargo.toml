@@ -11,13 +11,14 @@ crate-type = ["cdylib"]
 
 [dependencies]
 djox = { path = "crates/djox" }
+djox-redis = { path = "crates/djox-redis" }
 djox-utils = { path = "crates/djox-utils" }
 # `chrono` and `uuid`: turn the dates and UUIDs Postgres returns into Python's `datetime` and `uuid.UUID`.
 pyo3 = { version = "0.30.1", features = ["abi3-py311", "chrono", "uuid"] }
 chrono = { version = "0.4", default-features = false, features = ["std"] }
 
 [workspace]
-members = [".", "crates/djox-core", "crates/djox", "crates/djox-utils"]
+members = [".", "crates/djox-core", "crates/djox", "crates/djox-redis", "crates/djox-utils"]
 
 # Settings the crates share. No version: djox is published as a Python package only, and its
 # version lives only in pyproject.toml (bump it with `uv version`). The crates aren't published.

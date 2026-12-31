@@ -21,6 +21,7 @@ nav = [
     { "Streaming" = "streaming.md" },
     { "Transactions" = "transactions.md" },
     { "Django REST framework" = "rest-framework.md" },
+    { "Redis cache" = "cache.md" },
     { "Hooks" = "hooks.md" },
     { "Testing" = "testing.md" },
   ] },

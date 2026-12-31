@@ -61,6 +61,7 @@ dev = [
     "pytest>=8",
     "pytest-asyncio>=1.4.0",
     "pytest-django>=4.14.0",  # Django's test database and TestCase classes under pytest
+    "redis[hiredis]>=5",  # djox.cache, optional for users
     "ruff>=0.14",
 ]
 docs = ["zensical>=0.0.72"]  # uv run --only-group docs zensical serve
@@ -141,6 +142,7 @@ module = [
     "async.*",
     "backends.*",
     "basic.*",
+    "cache.*",
     "bulk_create.*",
     "custom_managers.*",
     "dates.*",

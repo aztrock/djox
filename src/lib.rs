@@ -13,6 +13,7 @@
 //! | `results.rs`    | `djox.ResultBuilder`: rows to model instances (with `select_related()` objects), tuples or dicts, for the fast lane |
 //! | `conversions.rs` | Django's date, time, decimal and boolean converters, in Rust |
 //! | `serializers.rs` | `djox.SerializerPlan`: objects to dicts, for `djox.rest_framework` |
+//! | `redis.rs`      | `djox._core.Redis`: the `djox-redis` crate, for `djox.cache` |
 //! | `threads.rs`    | Taking the GIL from djox's worker threads, quickly             |
 //! | `values.rs`   | Python values to djox values and back; rows to lists of tuples  |
 //! | `utils/`      | The functions of `djox.utils`: the `djox-utils` crate, for Python |
@@ -27,6 +28,7 @@ mod cursor;
 mod database;
 mod errors;
 mod functions;
+mod redis;
 mod results;
 mod serializers;
 mod threads;
@@ -46,6 +48,7 @@ fn _core(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<serializers::SerializerPlan>()?;
     // The version of the SQLite bundled in djox, like `"3.54.1"`.
     module.add("sqlite_version", djox::sqlite::sqlite_version())?;
+    redis::add_to_module(module)?;
     utils::add_functions_to_module(module)?;
     errors::add_exceptions_to_module(module)?;
     Ok(())

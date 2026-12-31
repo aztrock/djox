@@ -1,0 +1,7 @@
+[package]
+name = "djox-redis"
+description = "A small Redis client in plain Rust: usable from Rust alone, and from Python through djox's cache"
+edition.workspace = true
+license.workspace = true
+publish = false  # only the Python package is published
+repository.workspace = true

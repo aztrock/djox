@@ -341,6 +341,29 @@ class Cursor:
     def __iter__(self) -> Iterator[Row]: ...
     def __next__(self) -> Row: ...
 
+class CommandNotDoneError(Exception):
+    """The command changed nothing in Redis: it wasn't sent, or Redis refused it."""
+
+class Redis:
+    """A Redis server, for `djox.cache`. It connects when needed, from any thread."""
+
+    def __init__(
+        self,
+        host: str,
+        port: int,
+        database: int,
+        username: str | None,
+        password: str | None,
+        connect_timeout: float | None,
+        answer_timeout: float | None,
+    ) -> None:
+        """The timeouts are in seconds; `None` waits forever."""
+
+    def run(self, name: str, *arguments: str | bytes | int) -> Any:
+        """Run a command, like `run("SET", "key", b"value", "EX", 300)`, and
+        return its answer as `redis-py` does. Raises `CommandNotDoneError`, or
+        `redis-py`'s `ConnectionError` and `TimeoutError` if it may have run."""
+
 class SerializerPlan:
     """How one DRF serializer's objects become dicts (`djox.rest_framework`), in Rust."""
 

@@ -78,6 +78,7 @@ INSTALLED_APPS = [
     "basic",
     "lookup",
     "ordering",
+    "cache",
     *DJANGO_QUERY_APPS,
 ]
 DATABASES: dict[str, dict[str, object]] = {

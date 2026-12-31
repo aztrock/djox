@@ -8,6 +8,9 @@ break comes with a migration note.
 
 ### Added
 
+- **`djox.cache.RedisCache`**: Django's Redis cache, with its usual commands sent by Rust. Change `BACKEND` and
+  the rest stays the same (`cache.get()`: 89 µs to 55 µs, with less than half the processor time). `redis-py`
+  still does locks, pipelines, TLS and errors. The client is a crate of its own, `djox-redis`, without Python.
 - **`djox.rest_framework`**: Django REST framework's `ModelSerializer` and `Serializer`, turning objects into
   dicts in Rust. Change the import and `.data` stays the same (50 objects with a nested one: 971 µs to 394 µs).
   Fields with code of their own (`SerializerMethodField`, custom fields) still run in Python, only those.
