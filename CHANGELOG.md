@@ -64,6 +64,8 @@ break comes with a migration note.
 
 ### Fixed
 
+- **`asave()` on Django 5.2** takes its options by position again (`await book.asave(False, True)`), with Django's
+  deprecation warning. Django 6.0 removed them.
 - **`XOR` filters on Postgres**: Django's `XOR` sums `CASE` results whose numbers djox sent as text, so
   Postgres refused them ("operator does not exist: text + text").
 - `acreate()` now calls a model's own `save()`.

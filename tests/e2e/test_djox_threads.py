@@ -11,6 +11,7 @@ import decimal
 import threading
 from typing import Any
 
+import django
 import pytest
 from asgiref.sync import async_to_sync, sync_to_async
 from django.core.signals import request_finished
@@ -88,6 +89,24 @@ async def test_asave_inserts_then_updates() -> None:
     author.name = "Toni M."
     await author.asave(update_fields=["name"])
     assert (await Author.objects.aget(pk=author.pk)).name == "Toni M."
+
+
+@pytest.mark.skipif(django.VERSION >= (6, 0), reason="Django 6.0 removed save()'s positional options")
+async def test_asave_takes_options_by_position_like_django_5_2() -> None:
+    author = await Author.objects.acreate(name="Kept")
+    author.name = "Renamed"
+    options: list[Any] = [False, True]  # force_insert, force_update
+    with pytest.warns(DeprecationWarning, match=r"Passing positional arguments to asave\(\) is deprecated"):
+        await author.asave(*options)
+    assert (await Author.objects.aget(pk=author.pk)).name == "Renamed"
+
+
+@pytest.mark.skipif(django.VERSION < (6, 0), reason="Django 5.2 still takes save()'s options by position")
+async def test_asave_refuses_options_by_position_like_django_6() -> None:
+    options: list[Any] = [False, True]
+    with pytest.raises(TypeError, match=r"takes 1 positional argument but 3 were given"):
+        await Author(name="Refused").asave(*options)
+    assert await Author.objects.acount() == 0
 
 
 async def test_adelete_and_arefresh_from_db() -> None:

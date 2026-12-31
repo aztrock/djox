@@ -12,11 +12,4 @@
 "queries.test_iterator.QuerySetIteratorTests.test_default_iterator_chunk_size" = "on the fast lane, iterator() reads its rows with one fetchall(), not Django's cursor_iter() (unsupported in the 6.1 copy too)"
 "queries.test_iterator.QuerySetIteratorTests.test_iterator_chunk_size" = "on the fast lane, iterator() reads its rows with one fetchall(), not Django's cursor_iter() (unsupported in the 6.1 copy too)"
 "queries.tests.Queries1Tests.test_tickets_2076_7256" = "reads Query.alias_map, empty on the fast lane (unsupported in the 6.1 copy too)"
-
-# djox bugs, to fix in src/djox/models.py
-"basic.tests.ModelInstanceCreationTests.test_asave_conflicting_positional_and_named_arguments" = "djox bug on 5.2: djox.Model.asave() is keyword-only; Django 5.2 still accepts positional arguments, deprecated"
-"basic.tests.ModelInstanceCreationTests.test_asave_deprecation" = "djox bug on 5.2: djox.Model.asave() is keyword-only; Django 5.2 still accepts positional arguments, deprecated"
-"basic.tests.ModelInstanceCreationTests.test_asave_deprecation_positional_arguments_used" = "djox bug on 5.2: djox.Model.asave() is keyword-only; Django 5.2 still accepts positional arguments, deprecated"
-"basic.tests.ModelInstanceCreationTests.test_asave_positional_arguments" = "djox bug on 5.2: djox.Model.asave() is keyword-only; Django 5.2 still accepts positional arguments, deprecated"
-"basic.tests.ModelInstanceCreationTests.test_asave_too_many_positional_arguments" = "djox bug on 5.2: djox.Model.asave() is keyword-only; Django 5.2 still accepts positional arguments, deprecated"
-"update_only_fields.tests.UpdateOnlyFieldsTests.test_empty_update_fields_positional_asave" = "djox bug on 5.2: djox.Model.asave() is keyword-only; Django 5.2 still accepts positional arguments, deprecated"
+"basic.tests.ModelInstanceCreationTests.test_asave_deprecation_positional_arguments_used" = "mocks the save and passes the number 2 as the database alias; djox looks the alias up before saving"

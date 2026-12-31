@@ -22,7 +22,7 @@ don't go through its manager, so `djox.Manager` alone can't change them.
 """
 
 from collections.abc import Iterable
-from typing import Self
+from typing import Any, Self
 
 from django.db import models, router
 
@@ -47,7 +47,7 @@ class Model(models.Model):
 
     async def asave(
         self,
-        *,
+        *args: Any,  # Django 5.2 still takes the options by position, with a warning
         force_insert: bool | tuple[models.base.ModelBase, ...] = False,
         force_update: bool = False,
         using: str | None = None,
@@ -55,6 +55,20 @@ class Model(models.Model):
     ) -> None:
         """Django's `save()`. A new object is inserted on the fast lane when it
         can be (`djox._saving`); anything else runs on one of djox's threads."""
+        if args:
+            # Django 5.2 has this method, which warns and sorts the options out. Django 6.0 removed both.
+            parse_positional_options = getattr(self, "_parse_save_params", None)
+            if parse_positional_options is None:
+                raise TypeError(f"Model.asave() takes 1 positional argument but {len(args) + 1} were given")
+            force_insert, force_update, using, update_fields = parse_positional_options(
+                *args,
+                method_name="asave",
+                force_insert=force_insert,
+                force_update=force_update,
+                using=using,
+                update_fields=update_fields,
+            )
+
         alias = using or router.db_for_write(type(self), instance=self)
         saves_here = _saving.object_saves_on_djox(self, alias, force_insert, force_update, update_fields)
         if saves_here and _saving.signals_can_run_here(type(self)):
