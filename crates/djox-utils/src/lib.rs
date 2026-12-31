@@ -9,6 +9,7 @@
 //! |----------------|--------------------------------------------------------------|
 //! | `duration.rs`  | [`Duration`] (Python's `timedelta`), and writing it as text   |
 //! | `dateparse.rs` | Reading a duration from text                                 |
+//! | `http/`        | HTTP dates, ETags, base 36 and 64, and other HTTP helpers    |
 //! | `digits.rs`    | Digits of other scripts (`"٣"`) to ASCII ones (`"3"`)        |
 //! | `error.rs`     | [`Error`]: what can go wrong                                  |
 
@@ -17,6 +18,7 @@ mod error;
 
 pub mod dateparse;
 pub mod duration;
+pub mod http;
 
 pub use duration::Duration;
 pub use error::Error;
