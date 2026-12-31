@@ -25,12 +25,13 @@ memory but not its threads, and an open database is nothing without its
 threads. So the child forgets its parent's databases, and opens its own.
 """
 
+import atexit
 import os
 import threading
 from dataclasses import dataclass
 from typing import Any
 
-from djox._core import Database
+from djox._core import Database, finish_answers, forget_threads_after_fork
 
 
 @dataclass
@@ -132,6 +133,11 @@ class Connections:
 
 connections = Connections()
 
+# When the program ends, djox's Rust threads must be done with Python before
+# Python goes away, or the process would abort (see `src/threads.rs`).
+atexit.register(finish_answers)
+
 # Windows can't fork, so it has no `register_at_fork()`.
 if hasattr(os, "register_at_fork"):
+    os.register_at_fork(after_in_child=forget_threads_after_fork)
     os.register_at_fork(after_in_child=connections.forget_after_fork)

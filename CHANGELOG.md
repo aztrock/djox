@@ -80,6 +80,8 @@ break comes with a migration note.
 
 ### Fixed
 
+- **A program that ends right after an async query** could abort ("Aborted", exit code 134) with its work done:
+  a djox thread was still handing over the last answer while Python shut down.
 - **Forking after async queries** (gunicorn's `--preload`, Celery): the new process used its parent's pool and
   threads, which don't exist there, and hung. Now it opens its own Postgres pool. With SQLite, which forbids
   this, it is a clear error.

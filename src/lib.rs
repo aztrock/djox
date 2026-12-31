@@ -49,6 +49,8 @@ fn _core(module: &Bound<'_, PyModule>) -> PyResult<()> {
     // The version of the SQLite bundled in djox, like `"3.54.1"`.
     module.add("sqlite_version", djox::sqlite::sqlite_version())?;
     redis::add_to_module(module)?;
+    module.add_function(wrap_pyfunction!(threads::finish_answers, module)?)?;
+    module.add_function(wrap_pyfunction!(threads::forget_threads_after_fork, module)?)?;
     utils::add_functions_to_module(module)?;
     errors::add_exceptions_to_module(module)?;
     Ok(())

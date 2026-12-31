@@ -23,7 +23,7 @@ use crate::values::{row_to_python, value_from_python};
 /// with this signature, that can move to another thread and borrows nothing".
 pub fn scalar_function(function: Py<PyAny>) -> impl Fn(Vec<Value>) -> djox::Result<Value> + Send + 'static {
     move |arguments: Vec<Value>| {
-        threads::attach(|py| {
+        with_python(|py| {
             let arguments = row_to_python(py, arguments).map_err(function_error)?;
             let result = function.call1(py, arguments).map_err(function_error)?;
             value_from_python(result.bind(py)).map_err(function_error)
@@ -35,7 +35,7 @@ pub fn scalar_function(function: Py<PyAny>) -> impl Fn(Vec<Value>) -> djox::Resu
 /// group of rows, calls `step(*arguments)` for each row and `finalize()` at the end.
 pub fn new_aggregate_state(aggregate_class: Py<PyAny>) -> djox::sqlite::NewAggregateState {
     Box::new(move || {
-        threads::attach(|py| {
+        with_python(|py| {
             let instance = aggregate_class.call0(py).map_err(function_error)?;
             let state: Box<dyn AggregateState> = Box::new(PythonAggregateState { instance });
             Ok(state)
@@ -50,7 +50,7 @@ struct PythonAggregateState {
 
 impl AggregateState for PythonAggregateState {
     fn step(&mut self, arguments: Vec<Value>) -> djox::Result<()> {
-        threads::attach(|py| {
+        with_python(|py| {
             let arguments = row_to_python(py, arguments).map_err(function_error)?;
             self.instance
                 .call_method1(py, "step", arguments)
@@ -60,11 +60,18 @@ impl AggregateState for PythonAggregateState {
     }
 
     fn finish(&mut self) -> djox::Result<Value> {
-        threads::attach(|py| {
+        with_python(|py| {
             let result = self.instance.call_method0(py, "finalize").map_err(function_error)?;
             value_from_python(result.bind(py)).map_err(function_error)
         })
     }
+}
+
+/// Runs `work` with the GIL. When the program is ending there is no more
+/// Python, and the statement fails: nobody waits for its answer.
+fn with_python<Output>(work: impl for<'py> FnOnce(Python<'py>) -> djox::Result<Output>) -> djox::Result<Output> {
+    let ending = || Err(djox::Error::Operational("the program is ending".to_string()));
+    threads::attach(work).unwrap_or_else(ending)
 }
 
 /// A Python exception raised inside a SQL function, as an engine error. The

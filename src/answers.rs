@@ -103,10 +103,11 @@ where
         // Takes the GIL for this thread, like a `with gil:` block. `threads::attach`
         // keeps a worker thread registered with Python between answers, which
         // is much faster (see `threads.rs`); a short-lived thread isn't kept.
-        match answering_thread {
+        // `None` means the program is ending: there is nobody to tell either.
+        let _ = match answering_thread {
             AnsweringThread::Worker => threads::attach(finish),
-            AnsweringThread::ShortLived => Python::attach(finish),
-        }
+            AnsweringThread::ShortLived => threads::attach_once(finish),
+        };
     });
     Ok((future, sender))
 }
