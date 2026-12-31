@@ -11,6 +11,11 @@ file. So djox tests on a file instead:
 | `":memory:"`                 | not set        | `djox_test_default.sqlite3` in the temp folder |
 | anything                     | set            | `TEST["NAME"]`, as in Django                   |
 
+An in-memory connection ignores `close()`, and tests rely on it: closing
+would end the transaction `TestCase` runs each test in. So the first two rows,
+where Django would test in memory, are noted (`STANDS_IN_FOR_MEMORY`), and
+`DatabaseWrapper.close()` does the same there.
+
 With WAL mode a database is up to three files: `db.sqlite3`, `db.sqlite3-wal`
 (changes not copied into the database yet) and `db.sqlite3-shm` (an index of
 the `-wal` file). Deleting a test database deletes all three: a leftover
@@ -23,6 +28,10 @@ from pathlib import Path
 from django.db.backends.sqlite3 import creation
 
 from djox._connections import connections
+
+# The note, kept in the alias's `TEST` settings: every thread's connection
+# shares them, and Django copies them to the databases of parallel test runs.
+STANDS_IN_FOR_MEMORY = "DJOX_STANDS_IN_FOR_MEMORY"
 
 
 class DatabaseCreation(creation.DatabaseCreation):
@@ -40,6 +49,8 @@ class DatabaseCreation(creation.DatabaseCreation):
         return str(path.with_name(f"test_{path.name}"))
 
     def _create_test_db(self, verbosity: int, autoclobber: bool, keepdb: bool = False) -> str:
+        test_settings = self.connection.settings_dict["TEST"]
+        test_settings[STANDS_IN_FOR_MEMORY] = not test_settings["NAME"]
         test_database_name = str(super()._create_test_db(verbosity, autoclobber, keepdb))  # type: ignore[misc]
         if not keepdb and not self.is_in_memory_db(test_database_name):
             # Django deleted the old database file; delete what WAL mode left next to it.

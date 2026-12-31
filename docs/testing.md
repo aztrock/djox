@@ -38,6 +38,9 @@ see. djox has several connections, so:
 - The test database is `test_db.sqlite3` next to `NAME` (or
   `djox_test_<alias>.sqlite3` in the temp folder when `NAME` is
   `":memory:"`). `TEST["NAME"]` still wins.
+- As with Django's in-memory database, closing the connection inside a
+  `TestCase` (`close_old_connections()`) does nothing, so the test's
+  transaction goes on.
 - It costs little: with WAL mode, a commit doesn't wait for the disk. A RAM
   disk (`TEST = {"NAME": "/dev/shm/test_db.sqlite3"}` on Linux) is only about
   10% faster.

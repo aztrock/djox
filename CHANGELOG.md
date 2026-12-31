@@ -79,6 +79,8 @@ break comes with a migration note.
 
 ### Fixed
 
+- **`close_old_connections()` inside a `TestCase` on SQLite** no longer breaks the test's transaction: Django's
+  in-memory test database ignores `close()`, and now djox's test file does too.
 - **Django's connection pool on Postgres** (`"OPTIONS": {"pool": ...}`): djox's idle threads kept their
   connections, up to 16, so they could empty the pool and make other requests fail with `PoolTimeout`. Now a
   thread gives its connection back as soon as its work ends.

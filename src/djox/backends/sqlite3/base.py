@@ -23,7 +23,7 @@ import djox
 from djox import _running, hooks
 from djox.backends.engine import DjoxEngine
 from djox.backends.sqlite3 import dbapi
-from djox.backends.sqlite3.creation import DatabaseCreation
+from djox.backends.sqlite3.creation import STANDS_IN_FOR_MEMORY, DatabaseCreation
 from djox.backends.sqlite3.features import DatabaseFeatures
 from djox.backends.sqlite3.operations import DatabaseOperations
 from djox.backends.sqlite3.options import SqliteOptions, read_options
@@ -93,6 +93,16 @@ class DatabaseWrapper(DjoxEngine, base.DatabaseWrapper):
         `djox._running`)."""
         super().set_autocommit(autocommit, force_begin_transaction_with_broken_autocommit)
         _running.note_sync_transaction(self.alias, self, is_open=not autocommit)
+
+    @async_unsafe
+    def close(self) -> None:
+        """Close the connection, except inside a transaction on a test
+        database that stands in for Django's in-memory one: Django ignores
+        `close()` there (see `creation.py`)."""
+        if self.in_atomic_block and self.settings_dict["TEST"].get(STANDS_IN_FOR_MEMORY):
+            self.validate_thread_sharing()
+            return
+        super().close()
 
     def get_database_version(self) -> tuple[int, ...]:
         """The version of the SQLite that runs the queries: djox's own."""
