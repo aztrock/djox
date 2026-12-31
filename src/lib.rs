@@ -14,7 +14,7 @@
 //! | `conversions.rs` | Django's date, time, decimal and boolean converters, in Rust |
 //! | `threads.rs`    | Taking the GIL from djox's worker threads, quickly             |
 //! | `values.rs`   | Python values to djox values and back; rows to lists of tuples  |
-//! | `utils.rs`    | The functions of `djox.utils`: the `djox-utils` crate, for Python |
+//! | `utils/`      | The functions of `djox.utils`: the `djox-utils` crate, for Python |
 //! | `errors.rs`   | The Python exception classes (`djox.DatabaseError`...)          |
 
 use pyo3::prelude::*;
