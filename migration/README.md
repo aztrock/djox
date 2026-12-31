@@ -135,11 +135,15 @@ Decisiones que se toman al llegar, con datos:
 
 - **Fase 3:** las rutas con `re_path()` usan expresiones regulares de Python;
   las que Rust no soporte se quedan en Django.
-- **Fase 4:** ya existe
+- **Fase 4: motor propio, con el núcleo en Rust puro** (decidido el 2026-12-30).
+  Ya existe
   [django-rusty-templates](https://github.com/LilyFirefly/django-rusty-templates)
-  (BSD-3, activo, experimental, sin publicar en PyPI). Antes de escribir un
-  motor propio se pasa por las pruebas de Django y se decide entre usarlo,
-  colaborar o hacer el nuestro.
+  (BSD-3, activo, experimental), pero no encaja con el objetivo 2: analizar y
+  dibujar una plantilla usa tipos de Python en todas partes, así que no sirve
+  desde Rust solo. Además pide Rust 1.99, no usa `abi3` (haría falta un
+  paquete por versión de Python) y le faltan, entre otras, `with`, `regroup`,
+  `static`, `trans` y las etiquetas propias completas. Sirve como referencia.
+  Conclusión sacada de leer su código; no se ha ejecutado ni medido.
 - **Fase 6:** `CLAUDE.md` dice que un segundo generador de SQL en Rust no da
   velocidad, y sigue siendo cierto dentro de Django. Sólo se justifica para
   el objetivo 2.
