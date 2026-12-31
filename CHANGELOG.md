@@ -17,6 +17,10 @@ break comes with a migration note.
   wrapping, truncating and number formats (`djox.utils.html`, `text`, `numberformat`). The Rust code is
   a crate of its own, `djox-utils`, that knows nothing about Python (`parse_duration()`: 4.9 µs to 1.1 µs;
   `parse_http_date()`: 2.5 µs to 0.1 µs). Dates in ISO format aren't faster: Python reads those in C.
+- **`djox.utils.dateformat`** (`format()`, `time_format()`) and **`djox.utils.encoding`** (`iri_to_uri()`,
+  `uri_to_iri()`, `escape_uri_path()`, `filepath_to_uri()`, `repercent_broken_unicode()`), in Rust, with
+  Django's answers and errors (`format(moment, "d/m/Y H:i")`: 8.3 µs to 0.93 µs; `iri_to_uri()` of an
+  accented path: 1.3 µs to 0.30 µs). `format(naive_datetime, "U")` is left to Django and isn't faster.
 - **`Manager.araw()`**: Django's `raw()` for async code. `await Book.objects.araw(sql, params)` gives the
   instances, and `async for` works too. djox runs the SQL and Django builds the instances (columns matched to
   fields, `translations`, extra columns as attributes). `djox.Database.fetch_all_with_columns()` gives the

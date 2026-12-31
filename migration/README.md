@@ -123,7 +123,7 @@ usa ese mismo ejecutable; no hace falta para empezar.
 |---|---|---:|---|---|
 | 0 | Pruebas de Django 5.2 ejecutándose en 5.2, junto a las de 6.1 | 2.414 | Referencia LTS | **hecho** |
 | 1 | Piloto: `duration`, `dateparse` | 29 | Validar el método completo | **hecho** |
-| 2 | `dateformat`, `numberformat`, `html`, `text`, `http`, `encoding`, `safestring` | 157 | Base de las plantillas | `http`, `html`, `text`, `numberformat`: **hecho**; el resto, pendiente |
+| 2 | `dateformat`, `numberformat`, `html`, `text`, `http`, `encoding`, `safestring` | 157 | Base de las plantillas | **hecho** (`safestring` y `force_str`, a propósito, se quedan en Django) |
 | 3 | Serializadores de DRF (sólo lectura) | las de DRF que apliquen | Medido: el serializador, 2,5 veces más rápido | **hecho** |
 | 4 | Caché de Redis | las de `cache` que apliquen | Medido: hasta 2 veces en síncrono, algo más en asíncrono | pendiente |
 | 5 | URLs: buscar y `reverse()` | 156 | Hasta un 26 % en vistas ligeras | pendiente |
@@ -255,6 +255,43 @@ largos.
 Lo que depende de la versión de Unicode de Python (mayúsculas, acentos) se lo
 preguntamos a Python. Se quedan en Django `strip_tags`, `urlize`,
 `json_script`, `format_html` y recortar HTML.
+
+### Fase 2: `dateformat` y `encoding` (2026-12-30)
+
+`djox.utils.dateformat` (`format`, `time_format`) y `djox.utils.encoding`
+(`iri_to_uri`, `uri_to_iri`, `escape_uri_path`, `filepath_to_uri`,
+`repercent_broken_unicode`). Django 5.2, Python 3.13, mejor de 9 repeticiones
+en una sola máquina:
+
+| Llamada | Django | Rust |
+|---|---:|---:|
+| `format(fecha, "N j, Y, P")` | 9,5 µs | 3,3 µs |
+| `format(fecha, "d/m/Y H:i")` | 8,3 µs | 0,93 µs |
+| `format(día, "Y-m-d")` | 4,8 µs | 0,57 µs |
+| `time_format(hora, "H:i")` | 3,1 µs | 0,43 µs |
+| `format(fecha sin zona, "U")` | 2,5 µs | 2,6 µs |
+| `iri_to_uri` (ruta ASCII) | 446 ns | 176 ns |
+| `iri_to_uri` (ruta con acentos) | 1,3 µs | 0,30 µs |
+| `uri_to_iri` (ruta ASCII) | 372 ns | 293 ns |
+| `uri_to_iri` (con `%C3%BC`) | 2,2 µs | 0,44 µs |
+
+- **Pruebas:** las de Django 5.2 de `dateformat` pasan sin cambios; de
+  `encoding` sólo las de estas funciones (una adaptada, porque comprobaba cómo
+  está escrita por dentro).
+- **Comparación:** 250.000 casos generados por función (7 funciones) dan lo
+  mismo que Django, errores incluidos.
+- **Se quedan en Django, dentro de `format()`:** subclases de `date`, `time` y
+  `datetime`; zonas que no sean `timezone` o `ZoneInfo`; desfases con
+  microsegundos; `U` sin zona (manda el reloj de la máquina); `r` y `U` de un
+  día sin hora; `r`, `c` y `U` de una hora repetida o inexistente; y los
+  errores.
+- **No se portan:** `force_str`, `force_bytes`, `smart_str`, `smart_bytes`,
+  `punycode`, `SafeString` y `mark_safe`. Son comprobaciones de tipo sobre
+  objetos de Python (o llamadas a su código en C): no hay trabajo de texto que
+  ahorrar, y cruzar a Rust costaría más.
+- **Una diferencia conocida:** la zona horaria sólo se pide si el formato la
+  usa. Con un `TIME_ZONE` inválido puesto con `override_settings`, Django falla
+  con cualquier formato y djox sólo con los que la usan.
 
 ### Medido: un listado de DRF (2026-12-30)
 
