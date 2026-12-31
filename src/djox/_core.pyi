@@ -171,6 +171,10 @@ class Database:
         """Close the database. Statements already sent still finish; new ones
         raise `DatabaseClosedError`. Closing twice does nothing."""
 
+    def keep_forever(self) -> None:
+        """Never free this database: for a forked process, whose copy of it
+        belongs to its parent (see `djox._connections`)."""
+
     def writer_connection(self) -> Connection:
         """A `Connection` on SQLite's writer connection itself, for
         `djox.atomic()`. While a transaction is open on it, no other statement

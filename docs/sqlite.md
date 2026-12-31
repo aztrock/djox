@@ -71,6 +71,9 @@ raises `ImproperlyConfigured`.
   `BEGIN`. With SQLite's default (`DEFERRED`), a transaction that reads and
   then writes can fail at once with "database is locked" when another
   connection wrote meanwhile, and djox always has several connections.
+- **Don't fork after async queries.** SQLite forbids using in a new process a
+  file its parent had open, so djox raises `RuntimeError`. Use the database for
+  the first time after the fork (gunicorn without `--preload` does).
 - **Test databases are files**, not in memory ([Testing](testing.md)).
 - **Raw cursors return SQLite's own types.** `cursor.execute("SELECT published
   FROM ...")` gives the stored text, not a `datetime`. The ORM is not affected:

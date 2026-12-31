@@ -50,6 +50,22 @@ The async pool:
 - returns the same Python objects psycopg gives Django (`Decimal`, aware
   `datetime`, `UUID`, JSON as text...).
 
+## Several processes
+
+Each process (a gunicorn worker, each of a Celery worker's children) that
+runs async queries has a pool of its own, apart from Django's connections:
+
+- **Count them all**: processes × `async_pool_size`, plus Django's own
+  connections, must fit in the server's `max_connections` (100 by default).
+  With 8 processes, `10` may already be too many: "too many clients already".
+  Lower `async_pool_size`, or put PgBouncer in front.
+- **A pool opens connections as they are needed**: a process that only runs
+  sync code opens none.
+- **Forking is fine** (gunicorn's `--preload`, Celery): the new process opens
+  its own pool, and leaves its parent's alone. Django's own async methods need
+  a thread the new process doesn't have (asgiref's), so they can still hang if
+  the parent ran any.
+
 ## Django's connection pool
 
 Django's own pool (`"OPTIONS": {"pool": ...}`, with `psycopg[pool]`) works

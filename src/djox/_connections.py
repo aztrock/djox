@@ -19,8 +19,13 @@ SQLite) or `"djox.backends.postgresql"` (a pool of connections to the same serve
 If the alias's `NAME` changes (Django's test runner switches to the test
 database), or its connections' time zone does (a test changes `TIME_ZONE`),
 the next lookup closes the old database and opens a new one.
+
+A process that forks (gunicorn's `--preload`, Celery's workers) copies its
+memory but not its threads, and an open database is nothing without its
+threads. So the child forgets its parent's databases, and opens its own.
 """
 
+import os
 import threading
 from dataclasses import dataclass
 from typing import Any
@@ -46,6 +51,8 @@ class Connections:
 
     def __init__(self) -> None:
         self._open: dict[str, OpenDatabase] = {}
+        # In a forked process, the databases its parent had open.
+        self._open_in_parent: dict[str, OpenDatabase] = {}
         # Two threads asking for the same alias at once must not open it twice.
         self._lock = threading.Lock()
 
@@ -80,9 +87,32 @@ class Connections:
                 return opened.database  # another thread opened it meanwhile
             if opened is not None:
                 opened.database.close()
+            self._check_not_open_in_parent(wrapper.alias, name)
             database: Database = wrapper.open_async_database()
             self._open[wrapper.alias] = OpenDatabase(name, time_zone, database)
             return database
+
+    def _check_not_open_in_parent(self, alias: str, name: str) -> None:
+        """Refuse a SQLite file that was open when this process was forked.
+
+        SQLite forbids it: this process's copy of SQLite believes it holds file
+        locks that only its parent has, and could damage the file.
+        """
+        inherited = self._open_in_parent.get(alias)
+        if inherited is not None and inherited.name == name and inherited.database.backend == "sqlite":
+            raise RuntimeError(
+                f"The SQLite database {alias!r} was used by async code before this process was forked, so it "
+                "can't be used here. Use it for the first time after the fork, or start the process with 'spawn'."
+            )
+
+    def forget_after_fork(self) -> None:
+        """In a forked process: leave the parent's databases alone, neither used nor closed."""
+        # The parent may have been holding the lock when it forked, and nobody here would release it.
+        self._lock = threading.Lock()
+        for opened in self._open.values():
+            opened.database.keep_forever()
+        self._open_in_parent = self._open_in_parent | self._open
+        self._open = {}
 
     def close(self, alias: str) -> None:
         """Close the async database of `alias`, if it is open. Statements
@@ -101,3 +131,7 @@ class Connections:
 
 
 connections = Connections()
+
+# Windows can't fork, so it has no `register_at_fork()`.
+if hasattr(os, "register_at_fork"):
+    os.register_at_fork(after_in_child=connections.forget_after_fork)

@@ -80,6 +80,9 @@ break comes with a migration note.
 
 ### Fixed
 
+- **Forking after async queries** (gunicorn's `--preload`, Celery): the new process used its parent's pool and
+  threads, which don't exist there, and hung. Now it opens its own Postgres pool. With SQLite, which forbids
+  this, it is a clear error.
 - **`close_old_connections()` inside a `TestCase` on SQLite** no longer breaks the test's transaction: Django's
   in-memory test database ignores `close()`, and now djox's test file does too.
 - **Django's connection pool on Postgres** (`"OPTIONS": {"pool": ...}`): djox's idle threads kept their

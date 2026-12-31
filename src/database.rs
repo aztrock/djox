@@ -293,6 +293,19 @@ impl PythonDatabase {
         py.detach(|| self.backend.close());
     }
 
+    /// Never frees this database: for a forked process, which got a copy of
+    /// it that isn't its own (see `djox/_connections.py`).
+    ///
+    /// Freeing it would close connections the parent process still uses, with
+    /// the help of threads that only the parent has.
+    fn keep_forever(&self) {
+        // `clone()` adds one more pointer to the backend, and `forget()`
+        // drops that pointer without counting it down: the count never
+        // reaches zero, so the backend's `Drop` (like `__del__`) never runs.
+        std::mem::forget(self.backend.clone());
+        std::mem::forget(self.sqlite_writer.clone());
+    }
+
     /// Whether `close()` was called.
     #[getter]
     fn closed(&self) -> bool {

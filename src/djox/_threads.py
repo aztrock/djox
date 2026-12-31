@@ -34,6 +34,7 @@ So a thread gives its connection back to Django's pool as soon as its work ends.
 
 import asyncio
 import contextvars
+import os
 import threading
 import weakref
 from collections.abc import Callable
@@ -145,6 +146,21 @@ def give_back_idle_thread(thread: ThreadPoolExecutor) -> None:
     # Close the thread's Django connections on the thread itself (they belong to it), then the thread.
     thread.submit(django_connections.close_all)
     thread.shutdown(wait=False)
+
+
+def forget_threads_after_fork() -> None:
+    """In a forked process: start without idle threads. Its parent's were not
+    copied, only the objects that stand for them, and work given to those would wait forever."""
+    global idle_threads_lock, requests_seen_lock  # `global`: this function changes the module's variables
+    idle_threads.clear()
+    # The parent may have been holding a lock when it forked, and nobody here would release it.
+    idle_threads_lock = threading.Lock()
+    requests_seen_lock = threading.Lock()
+
+
+# Windows can't fork, so it has no `register_at_fork()`.
+if hasattr(os, "register_at_fork"):
+    os.register_at_fork(after_in_child=forget_threads_after_fork)
 
 
 def django_pools_connections() -> bool:
