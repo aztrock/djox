@@ -36,6 +36,9 @@ A query made of these calls, in any order Django accepts:
 - **`select_related()`**, and any `prefetch_related()` (the prefetching query of a foreign key, forwards
   or backwards, and of a many-to-many field takes the fast lane too: see
   [related objects](related-objects.md));
+- **`only()` and `defer()`**, with names through `select_related()` too
+  (`only("title", "author__name")`). Reading a deferred field later runs
+  Django's own query for it, as usual;
 - **subqueries** of querysets made the same way: `Exists()` and `~Exists()`
   as filters or annotations, `Subquery()` with `OuterRef()`, and
   `pk__in=queryset` (see [Subqueries](#subqueries));
@@ -54,8 +57,8 @@ A query made of these calls, in any order Django accepts:
   take it too.
 
 Everything else runs the usual way, with the same results: expression classes of your own,
-transforms in names (`published__year`), `XOR`, `extra()`, `only()` and
-`defer()`, `union()`, and models with parent models.
+transforms in names (`published__year`), `XOR`, `extra()`, `union()`, and models with
+parent models.
 
 ## Subqueries
 
@@ -70,7 +73,7 @@ Author.objects.filter(pk__in=Book.objects.filter(pages__gt=500).values("author")
   model chosen by `DJOX_MODELS`), and take the fast lane itself. Its values
   (the `2` above) are values of the whole query, so the SQL is still written once.
 - **Left to Django**: subqueries of plain Django querysets, of querysets Django
-  changed (a call the fast lane leaves to Django, like `defer()`), an
+  changed (a call the fast lane leaves to Django, like `extra()`), an
   `OuterRef()` through relations (`OuterRef("author__name")`), and
   `Subquery()` with a `template` or extra arguments.
 - **Don't change `queryset.query` in place** (a private API) before passing

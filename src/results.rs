@@ -33,6 +33,10 @@
 //! A nullable foreign key may have no author: its columns are all `NULL`
 //! (a `LEFT OUTER JOIN`), and the book gets `None` instead.
 //!
+//! With `only()` or `defer()`, the row has no column for the deferred fields,
+//! so the instance gets no attribute for them. Django leaves it the same way,
+//! and fetches a deferred field when the program first reads it.
+//!
 //! Python decides when this is allowed (`djox._fast_lane`): no signal
 //! receivers, no custom `__init__` or `from_db()`. The converters (text to
 //! `datetime`, a float to `Decimal`...) are the ones Django's compiler

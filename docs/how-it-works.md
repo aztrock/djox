@@ -301,8 +301,8 @@ skips most of it:
   they behave like Django's in every way but speed.
 - **Anything else is Django's.** Asking for `queryset.query` builds Django's
   `Query` from the note (the same `Q` objects, through Django's own
-  `filter()` code), so `F()`, relations to many rows, `annotate()` and
-  `only()` work exactly as in Django.
+  `filter()` code), so `F()`, relations to many rows, `union()` and
+  `extra()` work exactly as in Django.
 
 ## Hooks
 

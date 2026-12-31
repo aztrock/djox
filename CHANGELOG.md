@@ -50,6 +50,9 @@ break comes with a migration note.
   chapters: 1,260 µs to 840 µs sync). It does the same for a foreign key forwards (the author of each book:
   874 µs to 325 µs sync) and a many-to-many field (the tags of each book: 1,112 µs to 742 µs sync). A
   many-to-many field needs a djox default manager on the related model and a queryset with no calls.
+- **`only()` and `defer()` on the fast lane**, sync and async, through `select_related()` too
+  (`only("title", "author__name")`). Deferred fields are missing from the objects, as Django leaves them, and
+  Django fetches one when it is first read.
 - **New objects on the fast lane**: `create()`, `acreate()` and `djox.Model.asave()` of a new object reuse the
   `INSERT` Django wrote for the model's first one (`acreate()`: 502 µs to 269 µs).
 - **Quick SQLite writes**: a small async write (`aupdate()` of one row, `acreate()`, a fast `adelete()`) runs

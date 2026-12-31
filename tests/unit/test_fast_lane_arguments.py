@@ -263,8 +263,8 @@ def test_in_a_queryset_is_a_subquery() -> None:
 def test_a_query_django_changed_forgets_its_recipe() -> None:
     editions = Edition.objects.filter(number=1)
     assert subqueries.recipe_of_query(editions.query) is not None
-    # `defer()` is Django's: it clones the `Query` and changes the clone.
-    assert subqueries.recipe_of_query(editions.defer("number").query) is None
+    # `extra()` is Django's: it clones the `Query` and changes the clone.
+    assert subqueries.recipe_of_query(editions.extra(where=["1 = 1"]).query) is None
 
 
 @pytest.mark.parametrize(
